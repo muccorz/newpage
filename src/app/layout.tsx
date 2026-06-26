@@ -14,16 +14,16 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
-        <header className="border-b border-stone-200 bg-white/80 backdrop-blur">
+        <header className="border-b border-[#24B1B1]/15 bg-white/85 backdrop-blur">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-            <a href="/" className="text-lg font-semibold">
+            <a href="/" className="text-lg font-semibold text-[#168989] transition hover:text-[#0e7373]">
               个人收藏
             </a>
-            <nav className="flex gap-4 text-sm text-stone-600">
-              <a href="/" className="hover:text-stone-950">
+            <nav className="flex gap-4 text-sm font-medium text-[#168989]">
+              <a href="/" className="transition hover:text-[#0e7373]">
                 首页
               </a>
-              <a href="/admin" className="hover:text-stone-950">
+              <a href="/admin" className="transition hover:text-[#0e7373]">
                 管理后台
               </a>
             </nav>

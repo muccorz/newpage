@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   const entry = await prisma.entry.create({
     data: {
       category,
+      bangumiId: body.bangumiId ? Number(body.bangumiId) : null,
       title: String(body.title),
       titleOrig: body.titleOrig ? String(body.titleOrig) : null,
       coverUrl: body.coverUrl ? String(body.coverUrl) : null,

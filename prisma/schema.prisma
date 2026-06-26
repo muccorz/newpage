@@ -28,6 +28,7 @@ model User {
 model Entry {
   id        String   @id @default(cuid())
   category  Category
+  bangumiId Int?     @map("bangumi_id")
   title     String
   titleOrig String?  @map("title_orig")
   coverUrl  String?  @map("cover_url")
@@ -37,6 +38,7 @@ model Entry {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([category])
+  @@unique([category, bangumiId])
   @@map("entries")
 }
 

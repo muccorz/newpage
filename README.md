@@ -25,7 +25,21 @@ npm run prisma:migrate -- --name init
 npm run seed
 ```
 
-5. 启动开发服务器：
+5. 导入旧 SQLite 数据：
+
+```bash
+npm run import:legacy -- "/Users/mucc/Downloads/db (1).sqlite3"
+```
+
+6. 在 `.env` 配置 Bangumi 导入：
+
+```bash
+BANGUMI_API_TOKEN="your-token"
+BANGUMI_USERNAME="mucc"
+BANGUMI_USER_AGENT="muccorz/newpage (https://github.com/muccorz/newpage)"
+```
+
+7. 启动开发服务器：
 
 ```bash
 npm run dev
@@ -42,3 +56,5 @@ npm run dev
 - `src/app/api/upload/route.ts`：图片上传到 `public/uploads/`，返回 `/uploads/...` 路径。
 - `src/app/api/admin/entries/route.ts`：新增条目。
 - `src/app/api/admin/reviews/route.ts`：按 `user_id + entry_id` upsert 评价。
+- `src/app/api/admin/bangumi/route.ts`：输入 Bangumi 作品 ID 后拉取作品、封面和指定用户收藏评价。
+- `prisma/import-legacy.ts`：把旧 SQLite 的 `anime/movie/book/game/music` 表导入当前数据库。
