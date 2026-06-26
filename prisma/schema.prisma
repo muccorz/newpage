@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Category {
+  ANIME
+  MOVIE
+  BOOK
+  GAME
+  MUSIC
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  isAdmin      Boolean  @default(false) @map("is_admin")
+  reviews      Review[]
+
+  @@map("users")
+}
+
+model Entry {
+  id        String   @id @default(cuid())
+  category  Category
+  title     String
+  titleOrig String?  @map("title_orig")
+  coverUrl  String?  @map("cover_url")
+  info      Json     @default("{}")
+  reviews   Review[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@map("entries")
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  entryId     String   @map("entry_id")
+  rating      Int
+  shortReview String?  @map("short_review")
+  longReview  String?  @map("long_review")
+  images      Json     @default("[]")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entryId])
+  @@index([entryId])
+  @@map("reviews")
+}

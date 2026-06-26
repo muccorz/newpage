@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f6f5ef;
+  color: #202018;
+}
+
+a {
+  color: inherit;
+}
+
+.w-md-editor {
+  border-radius: 8px;
+  overflow: hidden;
+}
