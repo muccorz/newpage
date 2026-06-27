@@ -1,103 +1,132 @@
 "use client";
 
 import type { Category, Entry, Review } from "@prisma/client";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EntryCard } from "@/components/EntryCard";
 import { categories } from "@/lib/categories";
 
 type EntryWithReviews = Entry & { reviews: Review[] };
+type EntrySort = "desc" | "asc" | "score";
+type Theme = "light" | "night";
+
+const sortOptions: Array<{ value: EntrySort; label: string; icon: string }> = [
+  { value: "desc", label: "按时间从新到旧", icon: "↓" },
+  { value: "asc", label: "按时间从旧到新", icon: "↑" },
+  { value: "score", label: "按评分从高到低", icon: "★" }
+];
+
+function entrySort(value: string | null): EntrySort {
+  return value === "asc" || value === "score" ? value : "desc";
+}
 
 export function CollectionBrowser({
   initialCategory,
   initialQuery,
+  initialSort,
   initialPage,
-  initialTotal,
   initialTotalPages,
   initialEntries
 }: {
   initialCategory: Category;
   initialQuery: string;
+  initialSort: EntrySort;
   initialPage: number;
-  initialTotal: number;
   initialTotalPages: number;
   initialEntries: EntryWithReviews[];
 }) {
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState(initialQuery);
+  const [sort, setSort] = useState<EntrySort>(initialSort);
   const [input, setInput] = useState(initialQuery);
   const [page, setPage] = useState(initialPage);
   const [jumpPage, setJumpPage] = useState(String(initialPage));
-  const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialTotalPages);
   const [entries, setEntries] = useState(initialEntries);
   const [loading, setLoading] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [theme, setTheme] = useState<Theme>("light");
   const requestRef = useRef<AbortController | null>(null);
 
   const visiblePages = useMemo(() => {
-    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
-    return Array.from({ length: Math.min(5, totalPages) }, (_, index) => start + index);
-  }, [page, totalPages]);
+    const count = isMobile ? 3 : 5;
+    const offset = Math.floor(count / 2);
+    const start = Math.max(1, Math.min(page - offset, totalPages - count + 1));
+    return Array.from({ length: Math.min(count, totalPages) }, (_, index) => start + index);
+  }, [isMobile, page, totalPages]);
 
-  async function load(
-    nextCategory: Category,
-    nextQuery: string,
-    nextPage = 1,
-    updateHistory = true
-  ) {
-    requestRef.current?.abort();
-    const controller = new AbortController();
-    requestRef.current = controller;
-    setLoading(true);
+  const load = useCallback(
+    async (
+      nextCategory: Category,
+      nextQuery: string,
+      nextPage = 1,
+      nextSort: EntrySort = sort,
+      updateHistory = true
+    ) => {
+      requestRef.current?.abort();
+      const controller = new AbortController();
+      requestRef.current = controller;
+      setLoading(true);
 
-    const params = new URLSearchParams({ category: nextCategory });
-    if (nextQuery) {
-      params.set("q", nextQuery);
-    }
-    if (nextPage > 1) {
-      params.set("page", String(nextPage));
-    }
-
-    try {
-      const response = await fetch(`/api/entries?${params}`, {
-        signal: controller.signal,
-        headers: { Accept: "application/json" }
-      });
-      if (!response.ok) {
-        throw new Error("加载收藏数据失败");
+      const params = new URLSearchParams({ category: nextCategory });
+      if (nextQuery) {
+        params.set("q", nextQuery);
+      }
+      if (nextPage > 1) {
+        params.set("page", String(nextPage));
+      }
+      if (nextSort !== "desc") {
+        params.set("sort", nextSort);
       }
 
-      const data = (await response.json()) as {
-        category: Category;
-        query: string;
-        page: number;
-        total: number;
-        totalPages: number;
-        entries: EntryWithReviews[];
-      };
-      setCategory(data.category);
-      setQuery(data.query);
-      setInput(data.query);
-      setPage(data.page);
-      setJumpPage(String(data.page));
-      setTotal(data.total);
-      setTotalPages(data.totalPages);
-      setEntries(data.entries);
+      try {
+        const response = await fetch(`/api/entries?${params}`, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" }
+        });
+        if (!response.ok) {
+          throw new Error("加载收藏数据失败");
+        }
 
-      if (updateHistory) {
-        window.history.pushState({}, "", `/?${params}`);
+        const data = (await response.json()) as {
+          category: Category;
+          query: string;
+          sort: EntrySort;
+          page: number;
+          total: number;
+          totalPages: number;
+          entries: EntryWithReviews[];
+        };
+        setCategory(data.category);
+        setQuery(data.query);
+        setSort(data.sort);
+        setInput(data.query);
+        setPage(data.page);
+        setJumpPage(String(data.page));
+        setTotalPages(data.totalPages);
+        setEntries(data.entries);
+
+        if (updateHistory) {
+          window.history.pushState({}, "", `/?${params}`);
+        }
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          console.error(error);
+        }
+      } finally {
+        if (requestRef.current === controller) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        console.error(error);
-      }
-    } finally {
-      if (requestRef.current === controller) {
-        setLoading(false);
-      }
-    }
-  }
+    },
+    [sort]
+  );
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const updateMobile = () => setIsMobile(media.matches);
+    updateMobile();
+    media.addEventListener("change", updateMobile);
+
     function handlePopState() {
       const params = new URLSearchParams(window.location.search);
       const nextCategory =
@@ -107,6 +136,7 @@ export function CollectionBrowser({
         nextCategory,
         params.get("q")?.trim() ?? "",
         Number.parseInt(params.get("page") ?? "1", 10) || 1,
+        entrySort(params.get("sort")),
         false
       );
     }
@@ -114,19 +144,34 @@ export function CollectionBrowser({
     window.addEventListener("popstate", handlePopState);
     return () => {
       requestRef.current?.abort();
+      media.removeEventListener("change", updateMobile);
       window.removeEventListener("popstate", handlePopState);
     };
+  }, [load]);
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("collection-theme");
+    const nextTheme: Theme = savedTheme === "night" ? "night" : "light";
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
   }, []);
+
+  function toggleTheme() {
+    const nextTheme = theme === "light" ? "night" : "light";
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.localStorage.setItem("collection-theme", nextTheme);
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void load(category, input.trim(), 1);
+    void load(category, input.trim(), 1, sort);
   }
 
   function submitJump(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const target = Math.min(totalPages, Math.max(1, Number.parseInt(jumpPage, 10) || page));
-    void load(category, query, target);
+    void load(category, query, target, sort);
   }
 
   return (
@@ -138,7 +183,7 @@ export function CollectionBrowser({
               key={item.value}
               type="button"
               aria-current={category === item.value ? "page" : undefined}
-              onClick={() => void load(item.value, query, 1)}
+              onClick={() => void load(item.value, query, 1, sort)}
             >
               {item.value[0] + item.value.slice(1).toLowerCase()}
             </button>
@@ -146,38 +191,65 @@ export function CollectionBrowser({
         </nav>
       </section>
 
-      <div className="collection-rule" />
+      <a className="collection-rule" href="/admin" aria-label="进入后台管理" />
 
       <main className="collection-container">
-        <form className="collection-search" onSubmit={submitSearch}>
-          <input
-            type="search"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Search..."
-            aria-label="搜索标题或短评"
-          />
-          <button type="submit" aria-label="搜索" title="搜索">
-            ↵
-          </button>
-          {query ? (
+        <div className="collection-sort" aria-label="排序方式">
+          {sortOptions.map((option) => (
             <button
+              key={option.value}
               type="button"
-              className="search-clear"
-              aria-label="清除搜索"
-              title="清除搜索"
-              onClick={() => void load(category, "", 1)}
+              className={sort === option.value ? "is-active" : ""}
+              aria-pressed={sort === option.value}
+              aria-label={option.label}
+              title={option.label}
+              onClick={() => void load(category, query, 1, option.value)}
             >
-              ×
+              <span aria-hidden="true">{option.icon}</span>
             </button>
-          ) : null}
-        </form>
-
-        <div className="collection-status" aria-live="polite">
-          {loading ? "Loading..." : `${total} items`}
+          ))}
         </div>
 
-        <div className={`collection-list ${loading ? "is-loading" : ""}`}>
+        <form className="collection-search" onSubmit={submitSearch}>
+          <div className="collection-search-field">
+            <input
+              type="search"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Search..."
+              aria-label="搜索标题或短评"
+            />
+            <button type="submit" className="search-submit" aria-label="搜索" title="搜索">
+              ↵
+            </button>
+            {query ? (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="清除搜索"
+                title="清除搜索"
+                onClick={() => void load(category, "", 1, sort)}
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
+        </form>
+
+        <button
+          type="button"
+          className="theme-toggle"
+          aria-label={theme === "light" ? "切换到夜间主题" : "切换到日间主题"}
+          title={theme === "light" ? "夜间主题" : "日间主题"}
+          onClick={toggleTheme}
+        >
+          <span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
+        </button>
+
+        <div
+          className={`collection-list ${loading ? "is-loading" : ""}`}
+          aria-busy={loading}
+        >
           {entries.length > 0 ? (
             entries.map((entry) => (
               <EntryCard key={entry.id} entry={entry} searchQuery={query} />
@@ -189,13 +261,17 @@ export function CollectionBrowser({
 
         {totalPages > 1 ? (
           <nav className="collection-pagination" aria-label="分页">
-            <button type="button" disabled={page === 1} onClick={() => void load(category, query, 1)}>
+            <button
+              type="button"
+              disabled={page === 1}
+              onClick={() => void load(category, query, 1, sort)}
+            >
               首页
             </button>
             <button
               type="button"
               disabled={page === 1}
-              onClick={() => void load(category, query, page - 1)}
+              onClick={() => void load(category, query, page - 1, sort)}
             >
               上一页
             </button>
@@ -205,7 +281,7 @@ export function CollectionBrowser({
                   key={pageNumber}
                   type="button"
                   aria-current={pageNumber === page ? "page" : undefined}
-                  onClick={() => void load(category, query, pageNumber)}
+                  onClick={() => void load(category, query, pageNumber, sort)}
                 >
                   {pageNumber}
                 </button>
@@ -214,14 +290,14 @@ export function CollectionBrowser({
             <button
               type="button"
               disabled={page === totalPages}
-              onClick={() => void load(category, query, page + 1)}
+              onClick={() => void load(category, query, page + 1, sort)}
             >
               下一页
             </button>
             <button
               type="button"
               disabled={page === totalPages}
-              onClick={() => void load(category, query, totalPages)}
+              onClick={() => void load(category, query, totalPages, sort)}
             >
               尾页
             </button>

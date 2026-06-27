@@ -13,17 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body>
-        <header className="site-header">
-          <div className="site-header-inner">
-            <nav>
-              <a href="/">首页</a>
-              <a href="/admin">管理后台</a>
-            </nav>
-          </div>
-        </header>
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

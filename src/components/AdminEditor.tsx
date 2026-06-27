@@ -7,7 +7,8 @@ import type { Category } from "@prisma/client";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { SmilePicker } from "@/components/SmilePicker";
 import { categories } from "@/lib/categories";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
@@ -33,6 +34,7 @@ type EntryData = {
 
 export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] }) {
   const router = useRouter();
+  const shortReviewRef = useRef<HTMLTextAreaElement>(null);
   const [entries, setEntries] = useState(initialEntries);
   const [selectedEntryId, setSelectedEntryId] = useState(initialEntries[0]?.id ?? "");
   const [reviewEntryQuery, setReviewEntryQuery] = useState(initialEntries[0]?.title ?? "");
@@ -70,6 +72,20 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   });
   const [bangumiSubjectId, setBangumiSubjectId] = useState("");
   const [status, setStatus] = useState("");
+
+  function insertSmile(code: string) {
+    const textarea = shortReviewRef.current;
+    const start = textarea?.selectionStart ?? reviewForm.shortReview.length;
+    const end = textarea?.selectionEnd ?? start;
+    const shortReview =
+      reviewForm.shortReview.slice(0, start) + code + reviewForm.shortReview.slice(end);
+
+    setReviewForm((current) => ({ ...current, shortReview }));
+    requestAnimationFrame(() => {
+      textarea?.focus();
+      textarea?.setSelectionRange(start + code.length, start + code.length);
+    });
+  }
 
   function loadReview(entryId: string) {
     setSelectedEntryId(entryId);
@@ -389,12 +405,14 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           </div>
 
           <textarea
+            ref={shortReviewRef}
             value={reviewForm.shortReview}
             onChange={(event) => setReviewForm({ ...reviewForm, shortReview: event.target.value })}
             rows={3}
             placeholder="简评"
             className="w-full rounded-md border border-stone-300 px-3 py-2"
           />
+          <SmilePicker onSelect={insertSmile} />
 
           <div className="flex flex-wrap gap-3">
             <label className="cursor-pointer rounded-md border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50">

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { MarkdownViewer } from "@/components/MarkdownViewer";
+import { SmileText } from "@/components/SmileText";
 import { categoryLabel } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 
@@ -60,7 +61,11 @@ export default async function EntryDetail({ params }: { params: { id: string } }
             </div>
             {review ? (
               <>
-                {review.shortReview ? <p className="leading-7 text-stone-700">{review.shortReview}</p> : null}
+                {review.shortReview ? (
+                  <p className="leading-7 text-stone-700">
+                    <SmileText value={review.shortReview} />
+                  </p>
+                ) : null}
                 {review.longReview ? (
                   <details className="mt-6">
                     <summary className="cursor-pointer text-sm font-medium text-stone-700">

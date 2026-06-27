@@ -1,6 +1,7 @@
 import type { Entry, Review } from "@prisma/client";
 import type { ReactNode } from "react";
 import { LongReviewToggle } from "@/components/LongReviewToggle";
+import { SmileText } from "@/components/SmileText";
 
 type EntryWithReviews = Entry & { reviews: Review[] };
 
@@ -76,7 +77,6 @@ export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews
   const subTitle = entry.category === "ANIME" && entry.titleOrig ? entry.title : entry.titleOrig;
   const highlightedTitle = highlight(mainTitle, searchQuery);
   const highlightedSubTitle = highlight(subTitle, searchQuery);
-  const highlightedShortReview = highlight(review?.shortReview, searchQuery);
 
   return (
     <article className="collection-item">
@@ -118,7 +118,9 @@ export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews
 
         <div className="collection-review">
           {review?.shortReview ? (
-            <p>{highlightedShortReview}</p>
+            <p>
+              <SmileText value={review.shortReview} searchQuery={searchQuery} />
+            </p>
           ) : (
             <p className="text-center text-stone-400">暂无短评</p>
           )}

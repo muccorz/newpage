@@ -31,8 +31,17 @@ export default async function AdminPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <AdminEditor initialEntries={serializableEntries} />
-    </main>
+    <>
+      <header className="site-header">
+        <div className="site-header-inner">
+          <nav>
+            <a href="/">首页</a>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-8">
+        <AdminEditor initialEntries={serializableEntries} />
+      </main>
+    </>
   );
 }
