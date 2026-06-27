@@ -19,9 +19,9 @@ function highlight(value: string | null, query: string) {
   const parts = value.split(new RegExp(`(${escapeRegExp(query)})`, "ig"));
   return parts.map((part, index) =>
     part.toLowerCase() === query.toLowerCase() ? (
-      <mark key={`${part}-${index}`} className="rounded bg-[#dff7f7] px-0.5 text-[#0e7373]">
+      <strong key={`${part}-${index}`} className="search-highlight">
         {part}
-      </mark>
+      </strong>
     ) : (
       part
     )
@@ -55,6 +55,9 @@ export function LongReviewToggle({
         className="collection-title collection-title-link"
       >
         {highlight(title, searchQuery)}
+        <span className={`review-caret ${open ? "is-open" : ""}`} aria-hidden="true">
+          ▶
+        </span>
         {subtitle ? (
           <span className="collection-subtitle">
             {highlight(subtitle, searchQuery)}

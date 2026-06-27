@@ -4,8 +4,8 @@ export const categories: Array<{ value: Category; label: string }> = [
   { value: "ANIME", label: "动画" },
   { value: "MOVIE", label: "电影" },
   { value: "BOOK", label: "书籍" },
-  { value: "GAME", label: "游戏" },
-  { value: "MUSIC", label: "音乐" }
+  { value: "MUSIC", label: "音乐" },
+  { value: "GAME", label: "游戏" }
 ];
 
 export function categoryLabel(category: Category) {

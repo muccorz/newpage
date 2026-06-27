@@ -37,8 +37,8 @@ export async function saveProcessedImage(input: Buffer, prefix = "upload") {
   const uploadDir = path.join(process.cwd(), "public", "uploads");
   const fileName = `${prefix}-${randomUUID()}.webp`;
 
-  await mkdir(uploadDir, { recursive: true });
-  await writeFile(path.join(uploadDir, fileName), output);
+  await mkdir(uploadDir, { recursive: true, mode: 0o700 });
+  await writeFile(path.join(uploadDir, fileName), output, { mode: 0o600 });
 
   return `/uploads/${fileName}`;
 }

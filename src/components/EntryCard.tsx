@@ -43,9 +43,9 @@ function highlight(value: string | null | undefined, query: string): ReactNode {
   const parts = value.split(new RegExp(`(${escapeRegExp(query)})`, "ig"));
   return parts.map((part, index) =>
     part.toLowerCase() === query.toLowerCase() ? (
-      <mark key={`${part}-${index}`} className="rounded bg-[#dff7f7] px-0.5 text-[#0e7373]">
+      <strong key={`${part}-${index}`} className="search-highlight">
         {part}
-      </mark>
+      </strong>
     ) : (
       part
     )
@@ -54,7 +54,7 @@ function highlight(value: string | null | undefined, query: string): ReactNode {
 
 function stars(rating?: number | null) {
   if (!rating || rating <= 0) {
-    return <span className="text-stone-400">未评分</span>;
+    return null;
   }
 
   const normalized = Math.max(1, Math.min(10, Math.round(rating)));
@@ -102,9 +102,7 @@ export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews
         ) : (
           <h3 className="collection-title">
             {highlightedTitle}
-            {subTitle ? (
-              <span className="collection-subtitle">{highlightedSubTitle}</span>
-            ) : null}
+            {subTitle ? <span className="collection-subtitle">{highlightedSubTitle}</span> : null}
           </h3>
         )}
 
@@ -113,11 +111,9 @@ export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews
         ) : null}
 
         <div className="collection-score">
-          {review ? (
+          {review?.rating ? (
             <span>{stars(review.rating)}</span>
-          ) : (
-            <span>暂无评分</span>
-          )}
+          ) : null}
         </div>
 
         <div className="collection-review">

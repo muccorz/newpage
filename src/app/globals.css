@@ -34,17 +34,10 @@ a {
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   border-bottom: 1px solid rgb(208 208 213 / 45%);
   font-size: 12px;
   color: var(--muted);
-}
-
-.site-title {
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 0.25s ease;
 }
 
 .site-header nav {
@@ -57,7 +50,6 @@ a {
   transition: color 0.25s ease;
 }
 
-.site-title:hover,
 .site-header nav a:hover {
   color: var(--accent-dark);
 }
@@ -72,19 +64,19 @@ a {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 3em;
 }
 
 .collection-tabs button {
   position: relative;
-  min-width: 68px;
+  min-width: 0;
+  margin: 0 1.5em;
   padding: 10px 0;
   border: 0;
   background: transparent;
   color: var(--accent);
   cursor: pointer;
   text-transform: uppercase;
-  transition: color 0.35s ease, padding 0.35s ease;
+  transition: all 0.4s;
 }
 
 .collection-tabs button::before,
@@ -106,46 +98,32 @@ a {
   bottom: 0;
 }
 
-.collection-tabs button:hover,
-.collection-tabs button[aria-current="page"] {
-  color: var(--accent-dark);
+.collection-tabs button:hover {
+  border: 2px solid var(--accent);
+  padding: 10px;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
-.collection-tabs button:hover::before,
-.collection-tabs button[aria-current="page"]::before {
+.collection-tabs button:hover::before {
   top: 50%;
-  left: 7%;
-  width: 86%;
-  background: var(--accent);
+  left: 0;
+  width: 95%;
+  background: transparent;
 }
 
-.collection-tabs button:hover::after,
-.collection-tabs button[aria-current="page"]::after {
+.collection-tabs button:hover::after {
   bottom: 50%;
-  left: 7%;
-  width: 86%;
-  background: var(--accent);
+  left: 0;
+  width: 95%;
+  background: transparent;
 }
 
-.tab-en,
-.tab-cn {
-  position: relative;
-  z-index: 1;
-  display: block;
-  background: var(--page-bg);
-}
-
-.tab-en {
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.tab-cn {
-  margin-top: 2px;
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--muted);
-  text-transform: none;
+.search-highlight {
+  color: #5f9ea0;
+  font-size: 1.08em;
+  font-weight: 700;
+  background: transparent;
 }
 
 .collection-rule {
@@ -310,10 +288,12 @@ a {
 }
 
 .collection-subtitle {
-  margin-left: 8px;
+  display: block;
+  margin: 5px 0 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
+  line-height: 1.4;
 }
 
 .collection-time {
@@ -333,6 +313,19 @@ a {
 .collection-score span,
 .collection-score span span {
   color: var(--accent);
+}
+
+.review-caret {
+  display: inline-block;
+  margin-left: 7px;
+  color: var(--accent);
+  font-size: 0.65em;
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+
+.review-caret.is-open {
+  transform: rotate(90deg);
 }
 
 .collection-review {
@@ -377,6 +370,86 @@ a {
   border-bottom: 1px dashed #ccc;
   color: var(--muted);
   text-align: center;
+}
+
+.collection-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 50px;
+}
+
+.collection-pagination button {
+  min-width: 42px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent);
+  line-height: 38px;
+  text-align: center;
+  cursor: pointer;
+  transition: color 0.3s ease, background-color 0.3s ease;
+}
+
+.collection-pagination button:hover:not(:disabled),
+.collection-pagination button[aria-current="page"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.collection-pagination button:disabled {
+  color: #bbb;
+  cursor: default;
+  opacity: 0.5;
+}
+
+.pagination-pages {
+  display: flex;
+  gap: 5px;
+}
+
+.pagination-pages button {
+  width: 40px;
+  padding: 0;
+}
+
+.pagination-count {
+  padding: 0 8px;
+  color: #8b8b8b;
+  font-size: 13px;
+  line-height: 40px;
+}
+
+.pagination-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-jump input {
+  width: 50px;
+  height: 40px;
+  padding: 0 5px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  outline: none;
+  background: transparent;
+  color: var(--accent);
+  text-align: center;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.pagination-jump input:focus {
+  border-color: var(--accent);
+  background: #fff;
+}
+
+.pagination-jump button {
+  min-width: 50px;
 }
 
 .w-md-editor {
@@ -433,7 +506,12 @@ a {
     grid-column: span 2;
     width: 100%;
     min-width: 0;
-    padding: 7px 0;
+    margin: 0;
+    padding: 6px 4px;
+  }
+
+  .collection-tabs button:hover {
+    padding: 6px 4px;
   }
 
   .collection-tabs button:nth-child(4) {
@@ -487,8 +565,7 @@ a {
   }
 
   .collection-subtitle {
-    display: block;
-    margin: 4px 0 0;
+    margin-top: 4px;
     font-size: 11px;
     line-height: 1.35;
   }
@@ -510,5 +587,49 @@ a {
     padding: 9px 12px;
     font-size: 12px;
     line-height: 1.65;
+  }
+
+  .collection-pagination {
+    gap: 6px;
+    margin-top: 30px;
+  }
+
+  .collection-pagination > button:first-child,
+  .collection-pagination > button:nth-of-type(2),
+  .collection-pagination > button:nth-last-of-type(1),
+  .collection-pagination > button:nth-last-of-type(2) {
+    min-width: 0;
+    height: 34px;
+    padding: 0 7px;
+    font-size: 11px;
+    line-height: 32px;
+  }
+
+  .pagination-pages {
+    order: 2;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pagination-pages button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    line-height: 32px;
+  }
+
+  .pagination-count {
+    font-size: 11px;
+    line-height: 34px;
+  }
+
+  .pagination-jump {
+    order: 3;
+  }
+
+  .pagination-jump input,
+  .pagination-jump button {
+    height: 34px;
+    line-height: 32px;
   }
 }
