@@ -5,6 +5,7 @@ import "@uiw/react-markdown-preview/markdown.css";
 
 import type { Category } from "@prisma/client";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useMemo, useState } from "react";
 import { categories } from "@/lib/categories";
@@ -31,13 +32,28 @@ type EntryData = {
 };
 
 export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] }) {
+  const router = useRouter();
   const [entries, setEntries] = useState(initialEntries);
   const [selectedEntryId, setSelectedEntryId] = useState(initialEntries[0]?.id ?? "");
+  const [reviewEntryQuery, setReviewEntryQuery] = useState(initialEntries[0]?.title ?? "");
   const selectedEntry = useMemo(
     () => entries.find((entry) => entry.id === selectedEntryId),
     [entries, selectedEntryId]
   );
   const selectedReview = selectedEntry?.reviews[0];
+  const filteredReviewEntries = useMemo(() => {
+    const query = reviewEntryQuery.trim().toLowerCase();
+
+    if (!query) {
+      return entries.slice(0, 8);
+    }
+
+    return entries
+      .filter((entry) =>
+        [entry.title, entry.titleOrig ?? ""].some((value) => value.toLowerCase().includes(query))
+      )
+      .slice(0, 8);
+  }, [entries, reviewEntryQuery]);
 
   const [entryForm, setEntryForm] = useState({
     category: "ANIME" as Category,
@@ -59,6 +75,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setSelectedEntryId(entryId);
     const entry = entries.find((item) => item.id === entryId);
     const review = entry?.reviews[0];
+    setReviewEntryQuery(entry?.title ?? "");
     setReviewForm({
       rating: review?.rating ?? 8,
       shortReview: review?.shortReview ?? "",
@@ -100,8 +117,11 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     const nextEntry = { ...data.entry, reviews: [] } as EntryData;
     setEntries([nextEntry, ...entries]);
     setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "", infoText: "{}" });
-    loadReview(nextEntry.id);
+    setSelectedEntryId(nextEntry.id);
+    setReviewEntryQuery(nextEntry.title);
+    setReviewForm({ rating: 8, shortReview: "", longReview: "", imagesText: "" });
     setStatus("条目已保存。");
+    router.push(`/?category=${nextEntry.category}`);
   }
 
   async function saveReview(event: React.FormEvent<HTMLFormElement>) {
@@ -221,6 +241,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
         : [nextEntry, ...current];
     });
     setSelectedEntryId(nextEntry.id);
+    setReviewEntryQuery(nextEntry.title);
     setReviewForm({
       rating: data.review.rating ?? 8,
       shortReview: data.review.shortReview ?? "",
@@ -229,6 +250,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     });
     setBangumiSubjectId("");
     setStatus("Bangumi 数据已导入。");
+    router.push(`/?category=${nextEntry.category}`);
   }
 
   return (
@@ -326,18 +348,36 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
 
       <section className="rounded-2xl border border-[#24B1B1]/20 bg-white p-5 shadow-sm shadow-[#24B1B1]/10">
         <form onSubmit={saveReview} className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={selectedEntryId}
-              onChange={(event) => loadReview(event.target.value)}
-              className="min-w-64 rounded-md border border-stone-300 px-3 py-2"
-            >
-              {entries.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.title}
-                </option>
+          <div className="space-y-3">
+            <input
+              value={reviewEntryQuery}
+              onChange={(event) => setReviewEntryQuery(event.target.value)}
+              placeholder="搜索条目后选择"
+              className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
+            />
+            <div className="grid max-h-56 gap-2 overflow-y-auto rounded-2xl border border-[#24B1B1]/10 bg-[#f7ffff] p-2">
+              {filteredReviewEntries.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => loadReview(entry.id)}
+                  className={`rounded-xl px-3 py-2 text-left text-sm transition ${
+                    selectedEntryId === entry.id
+                      ? "bg-[#24B1B1] text-white shadow-sm"
+                      : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
+                  }`}
+                >
+                  <span className="block font-medium">{entry.title}</span>
+                  {entry.titleOrig ? <span className="block text-xs opacity-75">{entry.titleOrig}</span> : null}
+                </button>
               ))}
-            </select>
+              {filteredReviewEntries.length === 0 ? (
+                <p className="px-3 py-4 text-center text-sm text-stone-400">没有匹配条目</p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
             <input
               type="number"
               min={1}

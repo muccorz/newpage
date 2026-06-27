@@ -1,0 +1,44 @@
+import { randomUUID } from "crypto";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+import sharp from "sharp";
+
+const MAX_IMAGE_BYTES = 80 * 1024;
+const MAX_IMAGE_SIDE = 300;
+
+async function encodeWebp(input: Buffer, size: number, quality: number) {
+  return sharp(input, { animated: false })
+    .rotate()
+    .resize({
+      width: size,
+      height: size,
+      fit: "inside",
+      withoutEnlargement: true
+    })
+    .webp({ quality, effort: 6 })
+    .toBuffer();
+}
+
+export async function processImage(input: Buffer) {
+  for (const size of [MAX_IMAGE_SIDE, 260, 220, 180, 150]) {
+    for (const quality of [82, 72, 62, 52, 42, 34]) {
+      const output = await encodeWebp(input, size, quality);
+      if (output.byteLength <= MAX_IMAGE_BYTES || (size === 150 && quality === 34)) {
+        return output;
+      }
+    }
+  }
+
+  return encodeWebp(input, 150, 34);
+}
+
+export async function saveProcessedImage(input: Buffer, prefix = "upload") {
+  const output = await processImage(input);
+  const uploadDir = path.join(process.cwd(), "public", "uploads");
+  const fileName = `${prefix}-${randomUUID()}.webp`;
+
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(path.join(uploadDir, fileName), output);
+
+  return `/uploads/${fileName}`;
+}

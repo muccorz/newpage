@@ -73,6 +73,7 @@ async function main() {
       const id = bangumiId(row.src);
       const title = row.namech || row.title || `${table}-${row.id}`;
       const titleOrig = row.namech && row.title && row.namech !== row.title ? row.title : null;
+      const hasLongReview = row.bool === 1;
       const info = {
         source: "legacy-sqlite",
         legacyTable: table,
@@ -82,7 +83,7 @@ async function main() {
         collectedAt: collectedAt(row.date),
         collectedAtUnix: row.date,
         legacyScore: row.score ?? 0,
-        legacyDone: Boolean(row.bool)
+        legacyHasLongReview: hasLongReview
       };
 
       let entry = id
@@ -146,7 +147,7 @@ async function main() {
         update: {
           rating: row.score ?? 0,
           shortReview: row.intro || null,
-          longReview: row.intro || null,
+          longReview: hasLongReview ? row.intro || null : null,
           images: []
         },
         create: {
@@ -154,7 +155,7 @@ async function main() {
           entryId: entry.id,
           rating: row.score ?? 0,
           shortReview: row.intro || null,
-          longReview: row.intro || null,
+          longReview: hasLongReview ? row.intro || null : null,
           images: []
         }
       });
