@@ -16,7 +16,8 @@ export default async function AdminPage() {
         take: 1
       }
     },
-    orderBy: { updatedAt: "desc" }
+    orderBy: { updatedAt: "desc" },
+    take: 30
   });
 
   const serializableEntries = entries.map((entry) => ({
@@ -45,3 +46,4 @@ export default async function AdminPage() {
     </>
   );
 }
+

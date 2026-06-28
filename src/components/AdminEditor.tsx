@@ -7,7 +7,7 @@ import type { Category } from "@prisma/client";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { SmilePicker } from "@/components/SmilePicker";
 import { categories } from "@/lib/categories";
 
@@ -47,19 +47,61 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   const [entries, setEntries] = useState(initialEntries);
   const [selectedEntryId, setSelectedEntryId] = useState("");
   const [reviewEntryQuery, setReviewEntryQuery] = useState("");
-  const filteredReviewEntries = useMemo(() => {
-    const query = reviewEntryQuery.trim().toLowerCase();
+  const [filteredReviewEntries, setFilteredReviewEntries] = useState<EntryData[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    if (!query) {
-      return [];
+  // 搜索条目：先查本地缓存，再调用 API 查全库
+  const searchEntries = useCallback(async (query: string) => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) {
+      setFilteredReviewEntries([]);
+      return;
     }
 
-    return entries
+    // 先展示本地结果（快速响应）
+    const localResults = entries
       .filter((entry) =>
-        [entry.title, entry.titleOrig ?? ""].some((value) => value.toLowerCase().includes(query))
+        [entry.title, entry.titleOrig ?? ""].some((value) => value.toLowerCase().includes(trimmed))
       )
       .slice(0, 8);
-  }, [entries, reviewEntryQuery]);
+
+    if (localResults.length > 0) {
+      setFilteredReviewEntries(localResults);
+    }
+
+    // 同时从服务端搜索全部数据
+    setIsSearching(true);
+    try {
+      const response = await fetch(`/api/admin/entries/search?q=${encodeURIComponent(trimmed)}`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.entries && data.entries.length > 0) {
+          setFilteredReviewEntries(data.entries);
+          // 合并到本地 entries 缓存
+          setEntries((prev) => {
+            const merged = [...prev];
+            for (const apiEntry of data.entries) {
+              if (!merged.some((e) => e.id === apiEntry.id)) {
+                merged.push(apiEntry);
+              }
+            }
+            return merged;
+          });
+        }
+      }
+    } catch {
+      // 静默失败，本地结果已展示
+    } finally {
+      setIsSearching(false);
+    }
+  }, [entries]);
+
+  function handleSearchChange(value: string) {
+    setReviewEntryQuery(value);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => searchEntries(value), 250);
+  }
 
   const [entryForm, setEntryForm] = useState({
     category: "ANIME" as Category,
@@ -482,7 +524,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           <div className="space-y-3">
             <input
               value={reviewEntryQuery}
-              onChange={(event) => setReviewEntryQuery(event.target.value)}
+              onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="搜索条目后选择"
               className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
             />
@@ -493,8 +535,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                   type="button"
                   onClick={() => loadReview(entry.id)}
                   className={`rounded-xl px-3 py-2 text-left text-sm transition ${selectedEntryId === entry.id
-                      ? "bg-[#24B1B1] text-white shadow-sm"
-                      : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
+                    ? "bg-[#24B1B1] text-white shadow-sm"
+                    : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
                     }`}
                 >
                   <span className="block font-medium">{entry.title}</span>

@@ -2,6 +2,7 @@
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 import { smileCodePattern, smileUrlByCode } from "@/lib/smiles";
 
 function replaceSmiles(value: string) {
@@ -16,6 +17,7 @@ export function MarkdownViewer({ value }: { value: string }) {
     <article className="prose prose-stone max-w-none">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeRaw]}
         components={{
           img({ alt, className, ...props }) {
             const isSmile = Boolean(alt && smileUrlByCode.has(alt.toLowerCase()));
