@@ -32,6 +32,15 @@ type EntryData = {
   reviews: ReviewData[];
 };
 
+// 上传进度状态
+type UploadProgress = {
+  type: "image" | "folder";
+  fileName?: string;
+  current: number;
+  total: number;
+  status: string;
+};
+
 export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] }) {
   const router = useRouter();
   const shortReviewRef = useRef<HTMLTextAreaElement>(null);
@@ -67,6 +76,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   });
   const [bangumiSubjectId, setBangumiSubjectId] = useState("");
   const [status, setStatus] = useState("");
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
 
   function insertSmile(code: string) {
     const textarea = shortReviewRef.current;
@@ -185,12 +195,15 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       return;
     }
 
+    setUploadProgress({ type: "image", fileName: file.name, current: 0, total: 1, status: "上传中..." });
+
     const body = new FormData();
     body.append("file", file);
     body.append("purpose", "markdown");
     const response = await fetch("/api/upload", { method: "POST", body });
 
     if (!response.ok) {
+      setUploadProgress(null);
       setStatus("图片上传失败。");
       return;
     }
@@ -201,6 +214,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       longReview: `${current.longReview}\n\n![image](${data.url})`,
       imagesText: `${current.imagesText}${current.imagesText ? "\n" : ""}${data.url}`
     }));
+    setUploadProgress(null);
     setStatus(`图片已上传：${data.url}`);
   }
 
@@ -222,6 +236,110 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     const data = await response.json();
     setEntryForm((current) => ({ ...current, coverUrl: data.url }));
     setStatus(`封面已上传：${data.url}`);
+  }
+
+  // 上传整个文件夹：自动处理 markdown 文件及其引用的图片
+  async function uploadFolder(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+
+    // 将 FileList 转为数组并按类型分类
+    const files = Array.from(fileList);
+    const mdFiles = files.filter((f) => f.name.endsWith(".md") || f.name.endsWith(".markdown"));
+    const imageFiles = files.filter((f) =>
+      ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(f.type)
+    );
+
+    if (mdFiles.length === 0 && imageFiles.length === 0) {
+      setStatus("文件夹中未找到 markdown 文件或图片文件。");
+      return;
+    }
+
+    // 上传所有图片
+    setUploadProgress({
+      type: "folder",
+      current: 0,
+      total: imageFiles.length,
+      status: `正在上传图片 (0/${imageFiles.length})...`
+    });
+
+    // 建立文件名到 URL 的映射
+    const imageUrlMap = new Map<string, string>();
+
+    for (let i = 0; i < imageFiles.length; i++) {
+      const imgFile = imageFiles[i];
+      setUploadProgress({
+        type: "folder",
+        fileName: imgFile.name,
+        current: i + 1,
+        total: imageFiles.length,
+        status: `正在上传图片 (${i + 1}/${imageFiles.length}): ${imgFile.name}`
+      });
+
+      const body = new FormData();
+      body.append("file", imgFile);
+      body.append("purpose", "markdown");
+      try {
+        const response = await fetch("/api/upload", { method: "POST", body });
+        if (response.ok) {
+          const data = await response.json();
+          imageUrlMap.set(imgFile.name, data.url);
+          imageUrlMap.set(decodeURIComponent(imgFile.name), data.url);
+        }
+      } catch {
+        // 单个图片失败继续
+      }
+    }
+
+    // 处理每一个 markdown 文件
+    for (const mdFile of mdFiles) {
+      setUploadProgress({
+        type: "folder",
+        fileName: mdFile.name,
+        current: imageFiles.length + 1,
+        total: imageFiles.length + mdFiles.length,
+        status: `处理 markdown: ${mdFile.name}`
+      });
+
+      let content = await mdFile.text();
+
+      // 替换 markdown 中的图片引用
+      // 匹配 ![alt](filename) 或 ![](filename) 或 <img src="filename">
+      const imageRefRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+      content = content.replace(imageRefRegex, (match, alt, filename) => {
+        // 如果是 URL 则不变
+        if (filename.startsWith("http://") || filename.startsWith("https://") || filename.startsWith("/")) {
+          return match;
+        }
+        // 提取纯文件名（去掉路径）
+        const basename = filename.split("/").pop()?.split("\\").pop() || filename;
+        const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
+        if (uploadedUrl) {
+          return `![${alt}](${uploadedUrl})`;
+        }
+        return match;
+      });
+
+      // 也处理 HTML img 标签
+      const htmlImgRegex = /<img\s+[^>]*src="([^"]+)"[^>]*\/?>/gi;
+      content = content.replace(htmlImgRegex, (match, src) => {
+        if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("/")) {
+          return match;
+        }
+        const basename = src.split("/").pop()?.split("\\").pop() || src;
+        const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
+        if (uploadedUrl) {
+          return match.replace(src, uploadedUrl);
+        }
+        return match;
+      });
+
+      // 将处理后的内容填入 longReview（最后一个 md 文件）
+      setReviewForm((current) => ({ ...current, longReview: content }));
+    }
+
+    setUploadProgress(null);
+    const uploadedCount = imageUrlMap.size;
+    setStatus(`文件夹导入完成：上传了 ${uploadedCount} 张图片，处理了 ${mdFiles.length} 个 markdown 文件`);
   }
 
   async function importBangumiSubject(event: React.FormEvent<HTMLFormElement>) {
@@ -374,11 +492,10 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                   key={entry.id}
                   type="button"
                   onClick={() => loadReview(entry.id)}
-                  className={`rounded-xl px-3 py-2 text-left text-sm transition ${
-                    selectedEntryId === entry.id
+                  className={`rounded-xl px-3 py-2 text-left text-sm transition ${selectedEntryId === entry.id
                       ? "bg-[#24B1B1] text-white shadow-sm"
                       : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
-                  }`}
+                    }`}
                 >
                   <span className="block font-medium">{entry.title}</span>
                   {entry.titleOrig ? <span className="block text-xs opacity-75">{entry.titleOrig}</span> : null}
@@ -433,7 +550,43 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 className="hidden"
               />
             </label>
+            <label className="cursor-pointer rounded-md bg-[#24B1B1] px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#168989]">
+              上传文件夹
+              <input
+                type="file"
+                // @ts-ignore - webkitdirectory 是浏览器支持的属性
+                webkitdirectory=""
+                // @ts-ignore
+                directory=""
+                multiple
+                onChange={(event) => uploadFolder(event.target.files)}
+                className="hidden"
+              />
+            </label>
           </div>
+
+          {/* 进度条 */}
+          {uploadProgress && (
+            <div className="rounded-xl border border-[#24B1B1]/20 bg-[#f7ffff] p-3">
+              <div className="mb-2 flex items-center justify-between text-sm">
+                <span className="font-medium text-[#168989]">
+                  {uploadProgress.type === "folder" ? "文件夹导入" : "上传图片"}
+                </span>
+                <span className="text-stone-500">
+                  {uploadProgress.current}/{uploadProgress.total}
+                </span>
+              </div>
+              {uploadProgress.total > 0 && (
+                <div className="mb-2 h-2 overflow-hidden rounded-full bg-[#24B1B1]/15">
+                  <div
+                    className="h-full rounded-full bg-[#24B1B1] transition-all duration-300"
+                    style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }}
+                  />
+                </div>
+              )}
+              <p className="text-xs text-stone-500">{uploadProgress.status}</p>
+            </div>
+          )}
 
           <div data-color-mode="light">
             <MDEditor

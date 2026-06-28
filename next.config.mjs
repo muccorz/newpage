@@ -11,6 +11,12 @@ const nextConfig = {
         hostname: "**"
       }
     ]
+  },
+  // 增加 API body 大小限制，支持大图片上传（markdown 图片）
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "50mb"
+    }
   }
 };
 
