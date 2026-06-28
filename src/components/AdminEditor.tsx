@@ -192,6 +192,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
 
     const body = new FormData();
     body.append("file", file);
+    body.append("purpose", "markdown");
     const response = await fetch("/api/upload", { method: "POST", body });
 
     if (!response.ok) {
@@ -215,6 +216,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
 
     const body = new FormData();
     body.append("file", file);
+    body.append("purpose", "cover");
     const response = await fetch("/api/upload", { method: "POST", body });
 
     if (!response.ok) {

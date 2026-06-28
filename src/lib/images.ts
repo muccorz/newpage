@@ -6,6 +6,13 @@ import sharp from "sharp";
 const MAX_IMAGE_BYTES = 80 * 1024;
 const MAX_IMAGE_SIDE = 300;
 
+const extensionByMime: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif"
+};
+
 async function encodeWebp(input: Buffer, size: number, quality: number) {
   return sharp(input, { animated: false })
     .rotate()
@@ -39,6 +46,17 @@ export async function saveProcessedImage(input: Buffer, prefix = "upload") {
 
   await mkdir(uploadDir, { recursive: true, mode: 0o700 });
   await writeFile(path.join(uploadDir, fileName), output, { mode: 0o600 });
+
+  return `/uploads/${fileName}`;
+}
+
+export async function saveOriginalImage(input: Buffer, mimeType: string, originalName: string, prefix = "md") {
+  const uploadDir = path.join(process.cwd(), "public", "uploads");
+  const extension = extensionByMime[mimeType] ?? (path.extname(originalName).toLowerCase() || ".jpg");
+  const fileName = `${prefix}-${randomUUID()}${extension}`;
+
+  await mkdir(uploadDir, { recursive: true, mode: 0o700 });
+  await writeFile(path.join(uploadDir, fileName), input, { mode: 0o600 });
 
   return `/uploads/${fileName}`;
 }
