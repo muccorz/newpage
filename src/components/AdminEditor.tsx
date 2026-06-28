@@ -232,32 +232,64 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setReviewForm((current) => ({ ...current, longReview: text }));
   }
 
+  // 用 XMLHttpRequest 上传单个文件，支持真实进度
+  function uploadFileWithProgress(file: File, purpose: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("purpose", purpose);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          setUploadProgress((prev) =>
+            prev ? { ...prev, status: `上传中 ${pct}% (${(e.loaded / 1024 / 1024).toFixed(1)}MB)` } : prev
+          );
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            resolve(data.url);
+          } catch {
+            reject(new Error("解析响应失败"));
+          }
+        } else {
+          reject(new Error(`上传失败 (${xhr.status})`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("网络错误"));
+      xhr.onabort = () => reject(new Error("上传已取消"));
+
+      xhr.open("POST", "/api/upload");
+      xhr.send(formData);
+    });
+  }
+
   async function uploadImage(file: File | undefined) {
     if (!file) {
       return;
     }
 
-    setUploadProgress({ type: "image", fileName: file.name, current: 0, total: 1, status: "上传中..." });
+    setUploadProgress({ type: "image", fileName: file.name, current: 0, total: 1, status: "准备上传..." });
 
-    const body = new FormData();
-    body.append("file", file);
-    body.append("purpose", "markdown");
-    const response = await fetch("/api/upload", { method: "POST", body });
-
-    if (!response.ok) {
+    try {
+      const url = await uploadFileWithProgress(file, "markdown");
+      setReviewForm((current) => ({
+        ...current,
+        longReview: `${current.longReview}\n\n![image](${url})`,
+        imagesText: `${current.imagesText}${current.imagesText ? "\n" : ""}${url}`
+      }));
       setUploadProgress(null);
-      setStatus("图片上传失败。");
-      return;
+      setStatus(`图片已上传：${url}`);
+    } catch (err) {
+      setUploadProgress(null);
+      setStatus(`上传失败：${err instanceof Error ? err.message : "未知错误"}`);
     }
-
-    const data = await response.json();
-    setReviewForm((current) => ({
-      ...current,
-      longReview: `${current.longReview}\n\n![image](${data.url})`,
-      imagesText: `${current.imagesText}${current.imagesText ? "\n" : ""}${data.url}`
-    }));
-    setUploadProgress(null);
-    setStatus(`图片已上传：${data.url}`);
   }
 
   async function uploadCoverImage(file: File | undefined) {
@@ -321,16 +353,10 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
         status: `正在上传图片 (${i + 1}/${imageFiles.length}): ${imgFile.name}`
       });
 
-      const body = new FormData();
-      body.append("file", imgFile);
-      body.append("purpose", "markdown");
       try {
-        const response = await fetch("/api/upload", { method: "POST", body });
-        if (response.ok) {
-          const data = await response.json();
-          imageUrlMap.set(imgFile.name, data.url);
-          imageUrlMap.set(decodeURIComponent(imgFile.name), data.url);
-        }
+        const url = await uploadFileWithProgress(imgFile, "markdown");
+        imageUrlMap.set(imgFile.name, url);
+        imageUrlMap.set(decodeURIComponent(imgFile.name), url);
       } catch {
         // 单个图片失败继续
       }

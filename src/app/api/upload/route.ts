@@ -5,7 +5,7 @@ import { saveOriginalImage, saveProcessedImage } from "@/lib/images";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const user = await requireAdmin();
@@ -64,3 +64,4 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ url });
 }
+
