@@ -287,9 +287,13 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     // 将 FileList 转为数组并按类型分类
     const files = Array.from(fileList);
     const mdFiles = files.filter((f) => f.name.endsWith(".md") || f.name.endsWith(".markdown"));
-    const imageFiles = files.filter((f) =>
-      ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(f.type)
-    );
+    const imageFiles = files.filter((f) => {
+      const ext = f.name.split(".").pop()?.toLowerCase() || "";
+      return (
+        ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(f.type) ||
+        ["jpg", "jpeg", "png", "webp", "gif"].includes(ext)
+      );
+    });
 
     if (mdFiles.length === 0 && imageFiles.length === 0) {
       setStatus("文件夹中未找到 markdown 文件或图片文件。");
