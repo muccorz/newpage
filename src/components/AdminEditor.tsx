@@ -15,7 +15,7 @@ const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
 type ReviewData = {
   id: string;
-  rating: number;
+  rating: number | null;
   shortReview: string | null;
   longReview: string | null;
   images: unknown;
@@ -36,18 +36,13 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   const router = useRouter();
   const shortReviewRef = useRef<HTMLTextAreaElement>(null);
   const [entries, setEntries] = useState(initialEntries);
-  const [selectedEntryId, setSelectedEntryId] = useState(initialEntries[0]?.id ?? "");
-  const [reviewEntryQuery, setReviewEntryQuery] = useState(initialEntries[0]?.title ?? "");
-  const selectedEntry = useMemo(
-    () => entries.find((entry) => entry.id === selectedEntryId),
-    [entries, selectedEntryId]
-  );
-  const selectedReview = selectedEntry?.reviews[0];
+  const [selectedEntryId, setSelectedEntryId] = useState("");
+  const [reviewEntryQuery, setReviewEntryQuery] = useState("");
   const filteredReviewEntries = useMemo(() => {
     const query = reviewEntryQuery.trim().toLowerCase();
 
     if (!query) {
-      return entries.slice(0, 8);
+      return [];
     }
 
     return entries
@@ -65,10 +60,10 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     infoText: "{}"
   });
   const [reviewForm, setReviewForm] = useState({
-    rating: selectedReview?.rating ?? 8,
-    shortReview: selectedReview?.shortReview ?? "",
-    longReview: selectedReview?.longReview ?? "",
-    imagesText: Array.isArray(selectedReview?.images) ? selectedReview.images.join("\n") : ""
+    rating: "",
+    shortReview: "",
+    longReview: "",
+    imagesText: ""
   });
   const [bangumiSubjectId, setBangumiSubjectId] = useState("");
   const [status, setStatus] = useState("");
@@ -93,7 +88,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     const review = entry?.reviews[0];
     setReviewEntryQuery(entry?.title ?? "");
     setReviewForm({
-      rating: review?.rating ?? 8,
+      rating: review?.rating?.toString() ?? "",
       shortReview: review?.shortReview ?? "",
       longReview: review?.longReview ?? "",
       imagesText: Array.isArray(review?.images) ? review.images.join("\n") : ""
@@ -135,7 +130,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "", infoText: "{}" });
     setSelectedEntryId(nextEntry.id);
     setReviewEntryQuery(nextEntry.title);
-    setReviewForm({ rating: 8, shortReview: "", longReview: "", imagesText: "" });
+    setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
     setStatus("条目已保存。");
     router.push(`/?category=${nextEntry.category}`);
   }
@@ -158,7 +153,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         entryId: selectedEntryId,
-        rating: Number(reviewForm.rating),
+        rating: reviewForm.rating === "" ? null : Number(reviewForm.rating),
         shortReview: reviewForm.shortReview,
         longReview: reviewForm.longReview,
         images
@@ -261,7 +256,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setSelectedEntryId(nextEntry.id);
     setReviewEntryQuery(nextEntry.title);
     setReviewForm({
-      rating: data.review.rating ?? 8,
+      rating: data.review.rating?.toString() ?? "",
       shortReview: data.review.shortReview ?? "",
       longReview: data.review.longReview ?? "",
       imagesText: Array.isArray(data.review.images) ? data.review.images.join("\n") : ""
@@ -390,7 +385,9 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 </button>
               ))}
               {filteredReviewEntries.length === 0 ? (
-                <p className="px-3 py-4 text-center text-sm text-stone-400">没有匹配条目</p>
+                <p className="px-3 py-4 text-center text-sm text-stone-400">
+                  {reviewEntryQuery.trim() ? "没有匹配条目" : "输入标题开始搜索"}
+                </p>
               ) : null}
             </div>
           </div>
@@ -401,7 +398,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               min={1}
               max={10}
               value={reviewForm.rating}
-              onChange={(event) => setReviewForm({ ...reviewForm, rating: Number(event.target.value) })}
+              onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })}
+              placeholder="可留空"
               className="w-24 rounded-md border border-stone-300 px-3 py-2"
             />
           </div>

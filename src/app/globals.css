@@ -435,6 +435,16 @@ a {
   vertical-align: middle;
 }
 
+.prose img.markdown-smile {
+  display: inline-block;
+  width: auto;
+  max-width: 21px;
+  height: auto;
+  max-height: 21px;
+  margin: 0 2px;
+  vertical-align: middle;
+}
+
 .admin-smile-picker {
   overflow: hidden;
   border: 1px solid rgb(36 177 177 / 20%);

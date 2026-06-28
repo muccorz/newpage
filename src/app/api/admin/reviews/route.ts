@@ -9,10 +9,15 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const rating = Number(body.rating);
+  const rating = body.rating === null || body.rating === "" || body.rating === undefined
+    ? null
+    : Number(body.rating);
   const entryId = String(body.entryId ?? "");
 
-  if (!entryId || !Number.isInteger(rating) || rating < 1 || rating > 10) {
+  if (
+    !entryId ||
+    (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 10))
+  ) {
     return NextResponse.json({ error: "Invalid review payload" }, { status: 400 });
   }
 

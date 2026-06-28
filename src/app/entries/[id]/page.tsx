@@ -57,7 +57,9 @@ export default async function EntryDetail({ params }: { params: { id: string } }
           <section className="mt-8 rounded-lg border border-stone-200 bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold">评价</h2>
-              {review ? <span className="text-lg font-bold text-amber-700">{review.rating}/10</span> : null}
+              {review?.rating ? (
+                <span className="text-lg font-bold text-amber-700">{review.rating}/10</span>
+              ) : null}
             </div>
             {review ? (
               <>

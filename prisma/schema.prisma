@@ -46,7 +46,7 @@ model Review {
   id          String   @id @default(cuid())
   userId      String   @map("user_id")
   entryId     String   @map("entry_id")
-  rating      Int
+  rating      Int?
   shortReview String?  @map("short_review")
   longReview  String?  @map("long_review")
   images      Json     @default("[]")

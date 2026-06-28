@@ -50,7 +50,7 @@ export type BangumiImportPayload = {
     info: Prisma.InputJsonObject;
   };
   review: {
-    rating: number;
+    rating: number | null;
     shortReview: string | null;
     longReview: string | null;
     images: string[];
@@ -175,7 +175,7 @@ export async function fetchBangumiImportPayload(subjectId: number): Promise<Bang
       info: buildInfo(subject, collection)
     },
     review: {
-      rating: collection?.rate ?? 0,
+      rating: collection?.rate ? collection.rate : null,
       shortReview: collection?.comment || subject.summary || null,
       longReview: null,
       images: coverUrl ? [coverUrl] : []

@@ -145,7 +145,7 @@ async function main() {
           }
         },
         update: {
-          rating: row.score ?? 0,
+          rating: row.score && row.score > 0 ? row.score : null,
           shortReview: row.intro || null,
           longReview: hasLongReview ? row.intro || null : null,
           images: []
@@ -153,7 +153,7 @@ async function main() {
         create: {
           userId: user.id,
           entryId: entry.id,
-          rating: row.score ?? 0,
+          rating: row.score && row.score > 0 ? row.score : null,
           shortReview: row.intro || null,
           longReview: hasLongReview ? row.intro || null : null,
           images: []
