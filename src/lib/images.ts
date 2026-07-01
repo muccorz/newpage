@@ -63,7 +63,7 @@ export async function saveOriginalImage(input: Buffer, mimeType: string, origina
 
 export async function saveCoverImage(input: Buffer, entryTitle: string) {
   const uploadDir = path.join(process.cwd(), "public", "uploads");
-  // 用条目名做文件名，去掉特殊字符，保留字母数字中文和空格
+  // 用条目名做文件名，去掉特殊字符
   const safeName = entryTitle
     .replace(/[<>:"/\\|?*]/g, "")
     .replace(/\s+/g, "_")
@@ -72,9 +72,19 @@ export async function saveCoverImage(input: Buffer, entryTitle: string) {
 
   await mkdir(uploadDir, { recursive: true, mode: 0o700 });
 
-  const output = await processImage(input);
-  await writeFile(path.join(uploadDir, fileName), output, { mode: 0o600 });
+  // 只做 resize 不做格式转换，保留原始格式
+  const metadata = await sharp(input).metadata();
+  const ext = (metadata.format === "jpeg" ? ".jpg" : metadata.format === "png" ? ".png" : ".webp") as string;
+  const finalName = `cover-${safeName}${ext}`;
 
-  return `/uploads/${fileName}`;
+  // 长边不超过 600px，不放大
+  const output = await sharp(input)
+    .rotate()
+    .resize({ width: 600, height: 600, fit: "inside", withoutEnlargement: true })
+    .toBuffer();
+
+  await writeFile(path.join(uploadDir, finalName), output, { mode: 0o600 });
+
+  return `/uploads/${finalName}`;
 }
 
