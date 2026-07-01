@@ -45,7 +45,7 @@ export async function saveProcessedImage(input: Buffer, prefix = "upload") {
   const fileName = `${prefix}-${randomUUID()}.webp`;
 
   await mkdir(uploadDir, { recursive: true, mode: 0o700 });
-  await writeFile(path.join(uploadDir, fileName), output, { mode: 0o600 });
+  await writeFile(path.join(uploadDir, fileName), output, { mode: 0o644 });
 
   return `/uploads/${fileName}`;
 }
@@ -56,7 +56,7 @@ export async function saveOriginalImage(input: Buffer, mimeType: string, origina
   const fileName = `${prefix}-${randomUUID()}${extension}`;
 
   await mkdir(uploadDir, { recursive: true, mode: 0o700 });
-  await writeFile(path.join(uploadDir, fileName), input, { mode: 0o600 });
+  await writeFile(path.join(uploadDir, fileName), input, { mode: 0o644 });
 
   return `/uploads/${fileName}`;
 }
@@ -83,7 +83,7 @@ export async function saveCoverImage(input: Buffer, entryTitle: string) {
     .resize({ width: 600, height: 600, fit: "inside", withoutEnlargement: true })
     .toBuffer();
 
-  await writeFile(path.join(uploadDir, finalName), output, { mode: 0o600 });
+  await writeFile(path.join(uploadDir, finalName), output, { mode: 0o644 });
 
   return `/uploads/${finalName}`;
 }
