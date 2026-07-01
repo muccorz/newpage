@@ -147,8 +147,44 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     });
   }
 
-  async function createEntry(event: React.FormEvent<HTMLFormElement>) {
+  // 统一保存：创建新条目时连带保存评价；已选条目时只保存评价
+  async function saveAll(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    // 如果已选中一个条目，只保存评价
+    if (selectedEntryId) {
+      setStatus("正在保存评价...");
+      const images = reviewForm.imagesText
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      const response = await fetch("/api/admin/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entryId: selectedEntryId,
+          rating: reviewForm.rating === "" ? null : Number(reviewForm.rating),
+          shortReview: reviewForm.shortReview,
+          longReview: reviewForm.longReview,
+          images
+        })
+      });
+
+      if (!response.ok) {
+        setStatus("评价保存失败。");
+        return;
+      }
+
+      const data = await response.json();
+      setEntries((current) =>
+        current.map((entry) => (entry.id === selectedEntryId ? { ...entry, reviews: [data.review] } : entry))
+      );
+      setStatus("评价已保存。");
+      return;
+    }
+
+    // 否则创建新条目
     setStatus("正在保存条目...");
 
     let info: unknown;
@@ -178,6 +214,33 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
 
     const data = await response.json();
     const nextEntry = { ...data.entry, reviews: [] } as EntryData;
+
+    // 如果写了评价，一同保存
+    if (reviewForm.longReview || reviewForm.shortReview) {
+      setStatus("正在保存条目和评价...");
+      const images = reviewForm.imagesText
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      const reviewRes = await fetch("/api/admin/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entryId: nextEntry.id,
+          rating: reviewForm.rating === "" ? null : Number(reviewForm.rating),
+          shortReview: reviewForm.shortReview,
+          longReview: reviewForm.longReview,
+          images
+        })
+      });
+
+      if (reviewRes.ok) {
+        const reviewData = await reviewRes.json();
+        nextEntry.reviews = [reviewData.review];
+      }
+    }
+
     setEntries([nextEntry, ...entries]);
     setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "", infoText: "{}" });
     setSelectedEntryId(nextEntry.id);
@@ -185,43 +248,6 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
     setStatus("条目已保存。");
     router.push(`/?category=${nextEntry.category}`);
-  }
-
-  async function saveReview(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedEntryId) {
-      setStatus("请先选择一个条目。");
-      return;
-    }
-
-    setStatus("正在保存评价...");
-    const images = reviewForm.imagesText
-      .split("\n")
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    const response = await fetch("/api/admin/reviews", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        entryId: selectedEntryId,
-        rating: reviewForm.rating === "" ? null : Number(reviewForm.rating),
-        shortReview: reviewForm.shortReview,
-        longReview: reviewForm.longReview,
-        images
-      })
-    });
-
-    if (!response.ok) {
-      setStatus("评价保存失败。");
-      return;
-    }
-
-    const data = await response.json();
-    setEntries((current) =>
-      current.map((entry) => (entry.id === selectedEntryId ? { ...entry, reviews: [data.review] } : entry))
-    );
-    setStatus("评价已保存。");
   }
 
   async function importMarkdown(file: File | undefined) {
@@ -487,7 +513,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           </div>
         </form>
 
-        <form onSubmit={createEntry} className="space-y-3">
+        <form onSubmit={saveAll} className="space-y-3">
           <h2 className="font-medium text-stone-700">新增条目</h2>
           <select
             value={entryForm.category}
@@ -549,13 +575,13 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
             className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 font-mono text-sm outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
           />
           <button className="w-full rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
-            保存条目
+            保存
           </button>
         </form>
       </section>
 
       <section className="rounded-2xl border border-[#24B1B1]/20 bg-white p-5 shadow-sm shadow-[#24B1B1]/10">
-        <form onSubmit={saveReview} className="space-y-4">
+        <form onSubmit={saveAll} className="space-y-4">
           <div className="space-y-3">
             <input
               value={reviewEntryQuery}
@@ -712,7 +738,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
 
           <div className="flex items-center gap-4">
             <button className="rounded-md bg-stone-950 px-5 py-2 font-medium text-white hover:bg-stone-800">
-              保存评价
+              保存
             </button>
             {status ? <p className="text-sm text-stone-500">{status}</p> : null}
           </div>
