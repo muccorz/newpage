@@ -60,3 +60,21 @@ export async function saveOriginalImage(input: Buffer, mimeType: string, origina
 
   return `/uploads/${fileName}`;
 }
+
+export async function saveCoverImage(input: Buffer, entryTitle: string) {
+  const uploadDir = path.join(process.cwd(), "public", "uploads");
+  // 用条目名做文件名，去掉特殊字符，保留字母数字中文和空格
+  const safeName = entryTitle
+    .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/\s+/g, "_")
+    .slice(0, 100) || "cover";
+  const fileName = `cover-${safeName}.webp`;
+
+  await mkdir(uploadDir, { recursive: true, mode: 0o700 });
+
+  const output = await processImage(input);
+  await writeFile(path.join(uploadDir, fileName), output, { mode: 0o600 });
+
+  return `/uploads/${fileName}`;
+}
+

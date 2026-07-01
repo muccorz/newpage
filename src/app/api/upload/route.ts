@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
-import { saveOriginalImage, saveProcessedImage } from "@/lib/images";
+import { saveCoverImage, saveOriginalImage, saveProcessedImage } from "@/lib/images";
 
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
@@ -60,7 +60,9 @@ export async function POST(request: Request) {
   const url =
     purpose === "markdown"
       ? await saveOriginalImage(bytes, file.type, file.name)
-      : await saveProcessedImage(bytes, "cover");
+      : purpose === "cover" && formData.get("entryTitle")
+        ? await saveCoverImage(bytes, String(formData.get("entryTitle")))
+        : await saveProcessedImage(bytes, "cover");
 
   return NextResponse.json({ url });
 }

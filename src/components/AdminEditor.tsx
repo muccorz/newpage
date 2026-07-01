@@ -297,9 +297,14 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       return;
     }
 
+    setStatus("正在上传封面...");
     const body = new FormData();
     body.append("file", file);
     body.append("purpose", "cover");
+    // 如果已填标题，用标题做封面文件名
+    if (entryForm.title.trim()) {
+      body.append("entryTitle", entryForm.title.trim());
+    }
     const response = await fetch("/api/upload", { method: "POST", body });
 
     if (!response.ok) {
@@ -560,18 +565,46 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
             />
             <div className="grid max-h-56 gap-2 overflow-y-auto rounded-2xl border border-[#24B1B1]/10 bg-[#f7ffff] p-2">
               {filteredReviewEntries.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => loadReview(entry.id)}
-                  className={`rounded-xl px-3 py-2 text-left text-sm transition ${selectedEntryId === entry.id
-                    ? "bg-[#24B1B1] text-white shadow-sm"
-                    : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
-                    }`}
-                >
-                  <span className="block font-medium">{entry.title}</span>
-                  {entry.titleOrig ? <span className="block text-xs opacity-75">{entry.titleOrig}</span> : null}
-                </button>
+                <div key={entry.id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => loadReview(entry.id)}
+                    className={`flex-1 rounded-xl px-3 py-2 text-left text-sm transition ${selectedEntryId === entry.id
+                      ? "bg-[#24B1B1] text-white shadow-sm"
+                      : "bg-white text-stone-700 hover:bg-[#dff7f7] hover:text-[#168989]"
+                      }`}
+                  >
+                    <span className="block font-medium">{entry.title}</span>
+                    {entry.titleOrig ? <span className="block text-xs opacity-75">{entry.titleOrig}</span> : null}
+                  </button>
+                  {selectedEntryId === entry.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`确认删除「${entry.title}」及其所有评价？`)) return;
+                        setStatus("正在删除...");
+                        try {
+                          const res = await fetch(`/api/admin/entries/${entry.id}`, { method: "DELETE" });
+                          if (res.ok) {
+                            setEntries((prev) => prev.filter((e) => e.id !== entry.id));
+                            setSelectedEntryId("");
+                            setReviewEntryQuery("");
+                            setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
+                            setStatus("已删除");
+                          } else {
+                            setStatus("删除失败");
+                          }
+                        } catch {
+                          setStatus("删除失败");
+                        }
+                      }}
+                      className="rounded-xl bg-red-500 px-2.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-red-600"
+                      title="删除条目"
+                    >
+                      删除
+                    </button>
+                  )}
+                </div>
               ))}
               {filteredReviewEntries.length === 0 ? (
                 <p className="px-3 py-4 text-center text-sm text-stone-400">
