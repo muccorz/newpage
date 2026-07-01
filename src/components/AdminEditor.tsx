@@ -116,6 +116,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     longReview: "",
     imagesText: ""
   });
+  const [selectedEntryCategory, setSelectedEntryCategory] = useState<Category | null>(null);
   const [bangumiSubjectId, setBangumiSubjectId] = useState("");
   const [status, setStatus] = useState("");
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
@@ -139,6 +140,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     const entry = entries.find((item) => item.id === entryId);
     const review = entry?.reviews[0];
     setReviewEntryQuery(entry?.title ?? "");
+    setSelectedEntryCategory(entry?.category ?? null);
     setReviewForm({
       rating: review?.rating?.toString() ?? "",
       shortReview: review?.shortReview ?? "",
@@ -650,6 +652,44 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               placeholder="可留空"
               className="w-24 rounded-md border border-stone-300 px-3 py-2"
             />
+            {selectedEntryCategory && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-stone-400">分类</span>
+                <select
+                  value={selectedEntryCategory}
+                  onChange={async (event) => {
+                    const newCategory = event.target.value as Category;
+                    setSelectedEntryCategory(newCategory);
+                    setStatus("正在更新分类...");
+                    try {
+                      const res = await fetch(`/api/admin/entries/${selectedEntryId}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ category: newCategory })
+                      });
+                      if (res.ok) {
+                        const data = await res.json();
+                        setEntries((prev) =>
+                          prev.map((e) => (e.id === selectedEntryId ? { ...e, category: data.entry.category } : e))
+                        );
+                        setStatus("分类已更新");
+                      } else {
+                        setStatus("分类更新失败");
+                      }
+                    } catch {
+                      setStatus("分类更新失败");
+                    }
+                  }}
+                  className="rounded-md border border-stone-300 px-2 py-1.5 text-sm outline-none"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <textarea
