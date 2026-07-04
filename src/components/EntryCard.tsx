@@ -18,13 +18,15 @@ function formatDateOnly(value: unknown) {
   return date.toISOString().slice(0, 10);
 }
 
-function formatInfo(info: Entry["info"]) {
+function formatInfo(info: Entry["info"], createdAt: Entry["createdAt"]) {
   if (!info || typeof info !== "object" || Array.isArray(info)) {
-    return [];
+    return [formatDateOnly(createdAt)].filter((value): value is string => Boolean(value));
   }
 
   const data = info as Record<string, unknown>;
-  const collectedAt = formatDateOnly(data.collectedAt ?? data.collectionUpdatedAt);
+  const collectedAt = formatDateOnly(
+    data.collectedAt ?? data.collectionUpdatedAt ?? createdAt
+  );
   return collectedAt ? [collectedAt] : [];
 }
 
@@ -72,7 +74,7 @@ function stars(rating?: number | null) {
 
 export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews; searchQuery?: string }) {
   const review = entry.reviews[0];
-  const infoItems = formatInfo(entry.info);
+  const infoItems = formatInfo(entry.info, entry.createdAt);
   const mainTitle = entry.category === "ANIME" && entry.titleOrig ? entry.titleOrig : entry.title;
   const subTitle = entry.category === "ANIME" && entry.titleOrig ? entry.title : entry.titleOrig;
   const highlightedTitle = highlight(mainTitle, searchQuery);
