@@ -41,6 +41,22 @@ type UploadProgress = {
   status: string;
 };
 
+type InfoRow = {
+  key: string;
+  value: string;
+};
+
+function parseInfoValue(value: string): unknown {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
+
 export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] }) {
   const router = useRouter();
   const shortReviewRef = useRef<HTMLTextAreaElement>(null);
@@ -107,9 +123,9 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     category: "ANIME" as Category,
     title: "",
     titleOrig: "",
-    coverUrl: "",
-    infoText: "{}"
+    coverUrl: ""
   });
+  const [infoRows, setInfoRows] = useState<InfoRow[]>([{ key: "", value: "" }]);
   const [reviewForm, setReviewForm] = useState({
     rating: "",
     shortReview: "",
@@ -189,13 +205,21 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     // 否则创建新条目
     setStatus("正在保存条目...");
 
-    let info: unknown;
-    try {
-      info = JSON.parse(entryForm.infoText || "{}");
-    } catch {
-      setStatus("info 必须是合法 JSON。");
+    const filledInfoRows = infoRows.filter(({ key, value }) => key.trim() || value.trim());
+    if (filledInfoRows.some(({ key }) => !key.trim())) {
+      setStatus("其他信息中有一行缺少键名。");
       return;
     }
+
+    const infoKeys = filledInfoRows.map(({ key }) => key.trim());
+    if (new Set(infoKeys).size !== infoKeys.length) {
+      setStatus("其他信息的键名不能重复。");
+      return;
+    }
+
+    const info = Object.fromEntries(
+      filledInfoRows.map(({ key, value }) => [key.trim(), parseInfoValue(value)])
+    );
 
     const response = await fetch("/api/admin/entries", {
       method: "POST",
@@ -244,7 +268,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     }
 
     setEntries([nextEntry, ...entries]);
-    setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "", infoText: "{}" });
+    setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "" });
+    setInfoRows([{ key: "", value: "" }]);
     setSelectedEntryId(nextEntry.id);
     setReviewEntryQuery(nextEntry.title);
     setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
@@ -569,13 +594,65 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
             />
           </div>
-          <textarea
-            value={entryForm.infoText}
-            onChange={(event) => setEntryForm({ ...entryForm, infoText: event.target.value })}
-            rows={6}
-            placeholder='{"episodes": 12, "director": "导演名"}'
-            className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 font-mono text-sm outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
-          />
+          <div className="rounded-2xl border border-[#24B1B1]/15 bg-[#f7ffff] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-medium text-[#168989]">其他信息</span>
+              <button
+                type="button"
+                onClick={() => setInfoRows((rows) => [...rows, { key: "", value: "" }])}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#24B1B1] text-lg leading-none text-white transition hover:bg-[#168989]"
+                aria-label="新增一行键值对"
+                title="新增一行"
+              >
+                +
+              </button>
+            </div>
+            <div className="space-y-2">
+              {infoRows.map((row, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_32px] gap-2">
+                  <input
+                    value={row.key}
+                    onChange={(event) =>
+                      setInfoRows((rows) =>
+                        rows.map((item, rowIndex) =>
+                          rowIndex === index ? { ...item, key: event.target.value } : item
+                        )
+                      )
+                    }
+                    placeholder="键"
+                    className="min-w-0 rounded-lg border border-[#24B1B1]/25 px-3 py-2 text-sm outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
+                  />
+                  <input
+                    value={row.value}
+                    onChange={(event) =>
+                      setInfoRows((rows) =>
+                        rows.map((item, rowIndex) =>
+                          rowIndex === index ? { ...item, value: event.target.value } : item
+                        )
+                      )
+                    }
+                    placeholder="值"
+                    className="min-w-0 rounded-lg border border-[#24B1B1]/25 px-3 py-2 text-sm outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInfoRows((rows) =>
+                        rows.length === 1
+                          ? [{ key: "", value: "" }]
+                          : rows.filter((_, rowIndex) => rowIndex !== index)
+                      )
+                    }
+                    className="rounded-lg text-stone-400 transition hover:bg-red-50 hover:text-red-500"
+                    aria-label={`删除第 ${index + 1} 行`}
+                    title="删除此行"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
           <button className="w-full rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
             保存
           </button>

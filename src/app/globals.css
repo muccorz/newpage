@@ -333,6 +333,7 @@ a {
 
 .collection-copy {
   min-width: 0;
+  align-self: stretch;
   padding: 3px;
 }
 
@@ -524,6 +525,11 @@ a {
   background: var(--panel-bg);
   color: #4d4d4d;
   text-align: left;
+}
+
+.collection-markdown .prose {
+  font-size: 14px;
+  line-height: 1.75;
 }
 
 .collection-empty {
