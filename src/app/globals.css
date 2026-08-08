@@ -626,16 +626,19 @@ a {
 
 .review-slide {
   grid-template-rows: 0fr;
+  margin-top: 0;
   opacity: 0;
   transform: translateY(-6px);
   transition:
     grid-template-rows 260ms ease,
+    margin-top 260ms ease,
     opacity 220ms ease,
     transform 260ms ease;
 }
 
 .review-slide[data-open="true"] {
   grid-template-rows: 1fr;
+  margin-top: 1rem;
   opacity: 1;
   transform: translateY(0);
 }

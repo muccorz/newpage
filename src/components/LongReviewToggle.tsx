@@ -64,7 +64,7 @@ export function LongReviewToggle({
           </span>
         ) : null}
       </a>
-      <div id={panelId} data-open={open} className="review-slide mt-4 grid">
+      <div id={panelId} data-open={open} className="review-slide grid">
         <div className="min-h-0 overflow-hidden">
           <div className="collection-markdown">
             <MarkdownViewer value={longReview} />
