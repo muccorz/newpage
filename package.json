@@ -12,6 +12,7 @@
     "prisma:studio": "prisma studio",
     "seed": "tsx prisma/seed.ts",
     "import:legacy": "tsx prisma/import-legacy.ts",
+    "cleanup:uploads": "tsx scripts/cleanup-unused-uploads.ts",
     "sync:webdav-covers": "tsx scripts/sync-webdav-covers.ts"
   },
   "dependencies": {
