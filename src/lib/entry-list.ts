@@ -10,9 +10,10 @@ export function parseEntrySort(value: string | null | undefined): EntrySort {
   return entrySorts.includes(value as EntrySort) ? (value as EntrySort) : "desc";
 }
 
-function entryWhere(category: Category, query: string): Prisma.EntryWhereInput {
+function entryWhere(category: Category, query: string, tag: string): Prisma.EntryWhereInput {
   return {
     category,
+    ...(tag ? { tags: { has: tag } } : {}),
     ...(query
       ? {
           OR: [
@@ -57,16 +58,18 @@ function rating(entry: EntryWithReviews) {
 export async function getEntryPage({
   category,
   query,
+  tag,
   sort,
   requestedPage
 }: {
   category: Category;
   query: string;
+  tag: string;
   sort: EntrySort;
   requestedPage: number;
 }) {
   const allEntries = await prisma.entry.findMany({
-    where: entryWhere(category, query),
+    where: entryWhere(category, query, tag),
     include: {
       reviews: {
         where: { user: { isAdmin: true } },
@@ -99,4 +102,18 @@ export async function getEntryPage({
     total,
     totalPages
   };
+}
+
+export async function getCategoryTags(category: Category) {
+  const entries = await prisma.entry.findMany({
+    where: { category, tags: { isEmpty: false } },
+    select: { tags: true }
+  });
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const tag of entry.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"));
 }

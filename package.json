@@ -13,7 +13,8 @@
     "seed": "tsx prisma/seed.ts",
     "import:legacy": "tsx prisma/import-legacy.ts",
     "cleanup:uploads": "tsx scripts/cleanup-unused-uploads.ts",
-    "sync:webdav-covers": "tsx scripts/sync-webdav-covers.ts"
+    "sync:webdav-covers": "tsx scripts/sync-webdav-covers.ts",
+    "tag:ai": "tsx scripts/tag-entries-with-ai.ts"
   },
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",

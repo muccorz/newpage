@@ -33,11 +33,14 @@ model Entry {
   titleOrig String?  @map("title_orig")
   coverUrl  String?  @map("cover_url")
   info      Json     @default("{}")
+  tags      String[] @default([])
+  aiTaggedAt DateTime? @map("ai_tagged_at")
   reviews   Review[]
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([category])
+  @@index([tags], type: Gin)
   @@unique([category, bangumiId])
   @@map("entries")
 }

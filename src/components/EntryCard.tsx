@@ -72,7 +72,7 @@ function stars(rating?: number | null) {
   );
 }
 
-export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews; searchQuery?: string }) {
+export function EntryCard({ entry, searchQuery = "", onTagClick }: { entry: EntryWithReviews; searchQuery?: string; onTagClick?: (tag: string) => void }) {
   const review = entry.reviews[0];
   const infoItems = formatInfo(entry.info, entry.createdAt);
   const mainTitle = entry.category === "ANIME" && entry.titleOrig ? entry.titleOrig : entry.title;
@@ -107,6 +107,12 @@ export function EntryCard({ entry, searchQuery = "" }: { entry: EntryWithReviews
             {subTitle ? <span className="collection-subtitle">{highlightedSubTitle}</span> : null}
           </h3>
         )}
+
+        {entry.tags.length > 0 ? (
+          <div className="collection-entry-tags" aria-label="标签">
+            {entry.tags.map((tag) => <button type="button" key={tag} onClick={() => onTagClick?.(tag)}>{tag}</button>)}
+          </div>
+        ) : null}
 
         {infoItems.length > 0 ? (
           <p className="collection-time">{infoItems.join(" / ")}</p>

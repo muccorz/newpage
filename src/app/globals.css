@@ -245,6 +245,13 @@ a {
   color: #999;
 }
 
+.collection-tag-filter { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; max-width: 52rem; margin: .5rem auto 2.2rem; padding: 0 4rem; }
+.collection-tag-filter button { display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .7rem; border: 1px solid #e2e0dc; border-radius: 999px; color: #777; background: rgba(255,255,255,.72); font-size: .76rem; transition: .18s ease; }
+.collection-tag-filter button:hover { color: #208f8f; border-color: #9bd4d4; transform: translateY(-1px); }
+.collection-tag-filter button.is-active { color: white; border-color: #28a9a9; background: #28a9a9; box-shadow: 0 3px 10px rgba(36,169,169,.18); }
+.collection-tag-filter small { color: inherit; opacity: .65; font-size: .66rem; }
+.collection-tag-filter .tag-expand { border-style: dashed; }
+
 .theme-toggle {
   display: flex;
   width: 24px;
@@ -370,6 +377,10 @@ a {
   font-weight: 400;
   line-height: 1.4;
 }
+
+.collection-entry-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.collection-entry-tags button { padding: .12rem .45rem; border: 1px solid #d8e9e9; border-radius: 999px; color: #278f8f; background: #f7fcfc; font-size: .68rem; line-height: 1.35; transition: .15s ease; }
+.collection-entry-tags button:hover { color: white; border-color: #28a9a9; background: #28a9a9; }
 
 .collection-time {
   margin: 8px 0;
@@ -518,14 +529,22 @@ a {
 }
 
 .collection-markdown {
+  max-height: 30vh;
   margin-top: 4px;
   padding: 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   border: 1px solid #eee;
   border-radius: 10px;
   background: var(--panel-bg);
   color: #4d4d4d;
   text-align: left;
 }
+
+.collection-markdown::-webkit-scrollbar { width: 7px; }
+.collection-markdown::-webkit-scrollbar-thumb { border-radius: 999px; background: rgb(36 177 177 / 28%); }
+.collection-markdown::-webkit-scrollbar-track { background: transparent; }
 
 .collection-markdown .prose {
   font-size: 14px;
