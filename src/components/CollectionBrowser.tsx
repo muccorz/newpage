@@ -22,8 +22,6 @@ function entrySort(value: string | null): EntrySort {
 export function CollectionBrowser({
   initialCategory,
   initialQuery,
-  initialTag,
-  initialTags,
   initialSort,
   initialPage,
   initialTotalPages,
@@ -31,8 +29,6 @@ export function CollectionBrowser({
 }: {
   initialCategory: Category;
   initialQuery: string;
-  initialTag: string;
-  initialTags: Array<{ name: string; count: number }>;
   initialSort: EntrySort;
   initialPage: number;
   initialTotalPages: number;
@@ -40,9 +36,6 @@ export function CollectionBrowser({
 }) {
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState(initialQuery);
-  const [tag, setTag] = useState(initialTag);
-  const [tags, setTags] = useState(initialTags);
-  const [showAllTags, setShowAllTags] = useState(false);
   const [sort, setSort] = useState<EntrySort>(initialSort);
   const [input, setInput] = useState(initialQuery);
   const [page, setPage] = useState(initialPage);
@@ -67,7 +60,6 @@ export function CollectionBrowser({
       nextQuery: string,
       nextPage = 1,
       nextSort: EntrySort = sort,
-      nextTag = tag,
       updateHistory = true
     ) => {
       requestRef.current?.abort();
@@ -85,7 +77,6 @@ export function CollectionBrowser({
       if (nextSort !== "desc") {
         params.set("sort", nextSort);
       }
-      if (nextTag) params.set("tag", nextTag);
 
       try {
         const response = await fetch(`/api/entries?${params}`, {
@@ -100,8 +91,6 @@ export function CollectionBrowser({
           category: Category;
           query: string;
           sort: EntrySort;
-          tag: string;
-          tags: Array<{ name: string; count: number }>;
           page: number;
           total: number;
           totalPages: number;
@@ -110,9 +99,6 @@ export function CollectionBrowser({
         setCategory(data.category);
         setQuery(data.query);
         setSort(data.sort);
-        setTag(data.tag);
-        setTags(data.tags);
-        if (data.category !== category) setShowAllTags(false);
         setInput(data.query);
         setPage(data.page);
         setJumpPage(String(data.page));
@@ -132,7 +118,7 @@ export function CollectionBrowser({
         }
       }
     },
-    [category, sort, tag]
+    [sort]
   );
 
   useEffect(() => {
@@ -151,7 +137,6 @@ export function CollectionBrowser({
         params.get("q")?.trim() ?? "",
         Number.parseInt(params.get("page") ?? "1", 10) || 1,
         entrySort(params.get("sort")),
-        params.get("tag")?.trim() ?? "",
         false
       );
     }
@@ -198,7 +183,7 @@ export function CollectionBrowser({
               key={item.value}
               type="button"
               aria-current={category === item.value ? "page" : undefined}
-              onClick={() => void load(item.value, query, 1, sort, "")}
+              onClick={() => void load(item.value, query, 1, sort)}
             >
               {item.value[0] + item.value.slice(1).toLowerCase()}
             </button>
@@ -251,22 +236,6 @@ export function CollectionBrowser({
           </div>
         </form>
 
-        {tags.length > 0 ? (
-          <div className="collection-tag-filter" aria-label="按标签筛选">
-            <button type="button" className={!tag ? "is-active" : ""} onClick={() => void load(category, query, 1, sort, "")}>全部</button>
-            {tags.slice(0, showAllTags ? tags.length : 4).map((item) => (
-              <button key={item.name} type="button" className={tag === item.name ? "is-active" : ""} onClick={() => void load(category, query, 1, sort, item.name)}>
-                <span>{item.name}</span><small>{item.count}</small>
-              </button>
-            ))}
-            {tags.length > 4 ? (
-              <button type="button" className="tag-expand" aria-expanded={showAllTags} onClick={() => setShowAllTags((value) => !value)}>
-                {showAllTags ? "收起" : `更多 +${tags.length - 4}`}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
         <button
           type="button"
           className="theme-toggle"
@@ -283,7 +252,7 @@ export function CollectionBrowser({
         >
           {entries.length > 0 ? (
             entries.map((entry) => (
-              <EntryCard key={entry.id} entry={entry} searchQuery={query} onTagClick={(nextTag) => void load(category, query, 1, sort, nextTag)} />
+              <EntryCard key={entry.id} entry={entry} searchQuery={query} />
             ))
           ) : (
             <div className="collection-empty">暂无数据</div>
