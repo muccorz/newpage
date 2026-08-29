@@ -3,11 +3,11 @@
 import type { Category, Entry, Review } from "@prisma/client";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EntryCard } from "@/components/EntryCard";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { categories } from "@/lib/categories";
 
 type EntryWithReviews = Entry & { reviews: Review[] };
 type EntrySort = "desc" | "asc" | "score";
-type Theme = "light" | "night";
 
 const sortOptions: Array<{ value: EntrySort; label: string; icon: string }> = [
   { value: "desc", label: "按时间从新到旧", icon: "↓" },
@@ -44,7 +44,6 @@ export function CollectionBrowser({
   const [entries, setEntries] = useState(initialEntries);
   const [loading, setLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [theme, setTheme] = useState<Theme>("light");
   const requestRef = useRef<AbortController | null>(null);
 
   const visiblePages = useMemo(() => {
@@ -149,20 +148,6 @@ export function CollectionBrowser({
     };
   }, [load]);
 
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("collection-theme");
-    const nextTheme: Theme = savedTheme === "night" ? "night" : "light";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
-  }, []);
-
-  function toggleTheme() {
-    const nextTheme = theme === "light" ? "night" : "light";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem("collection-theme", nextTheme);
-  }
-
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void load(category, input.trim(), 1, sort);
@@ -236,15 +221,7 @@ export function CollectionBrowser({
           </div>
         </form>
 
-        <button
-          type="button"
-          className="theme-toggle"
-          aria-label={theme === "light" ? "切换到夜间主题" : "切换到日间主题"}
-          title={theme === "light" ? "夜间主题" : "日间主题"}
-          onClick={toggleTheme}
-        >
-          <span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
-        </button>
+        <ThemeToggle />
 
         <div
           className={`collection-list ${loading ? "is-loading" : ""}`}

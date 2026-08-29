@@ -16,7 +16,7 @@ body {
   margin: 0 0 50px;
   overflow-x: hidden;
   background: var(--page-bg);
-  color: #262626;
+  color: var(--title);
   font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
@@ -43,7 +43,12 @@ a {
 
 .site-header nav {
   display: flex;
+  align-items: center;
   gap: 22px;
+}
+
+.theme-toggle.admin-theme-toggle {
+  margin: 0;
 }
 
 .site-header nav a {
@@ -753,6 +758,38 @@ html[data-theme="night"] .pagination-jump input {
 }
 
 html[data-theme="night"] .pagination-count {
+  color: #a8b5ba;
+}
+
+html[data-theme="night"] .admin-page section,
+html[data-theme="night"] .admin-page [class*="bg-white"],
+html[data-theme="night"] .admin-page [class*="bg-[#f7ffff]"] {
+  border-color: #3d4a50 !important;
+  background-color: var(--panel-bg) !important;
+}
+
+html[data-theme="night"] .admin-page input,
+html[data-theme="night"] .admin-page select,
+html[data-theme="night"] .admin-page textarea {
+  border-color: #526168 !important;
+  background-color: #182126;
+  color: #e6edef;
+}
+
+html[data-theme="night"] .admin-page input::placeholder,
+html[data-theme="night"] .admin-page textarea::placeholder,
+html[data-theme="night"] .admin-page [class*="text-stone-"] {
+  color: #a8b5ba;
+}
+
+html[data-theme="night"] .admin-smile-picker,
+html[data-theme="night"] .admin-smile-grid button {
+  border-color: #3d4a50;
+  background: #182126;
+}
+
+html[data-theme="night"] .admin-smile-pages {
+  border-color: #3d4a50;
   color: #a8b5ba;
 }
 
