@@ -17,4 +17,5 @@ RUN npx prisma generate && npm run build
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
+# Database migrations are an explicit maintenance action, never an app startup side effect.
+CMD ["npm", "start"]

@@ -1,5 +1,6 @@
 import type { Category, Prisma } from "@prisma/client";
 import { saveProcessedImage } from "@/lib/images";
+import { formatImageBytes, type ReportImageProgress } from "./image-progress";
 
 const BANGUMI_API_BASE = "https://api.bgm.tv/v0";
 
@@ -123,11 +124,12 @@ function buildInfo(subject: BangumiSubject, collection: BangumiCollection | null
   };
 }
 
-async function saveBangumiImage(subjectId: number, imageUrl: string | null) {
+async function saveBangumiImage(subjectId: number, imageUrl: string | null, report: ReportImageProgress) {
   if (!imageUrl) {
     return null;
   }
 
+  report({ stage: "download", status: "后端正在下载 Bangumi 封面" });
   const response = await fetch(imageUrl, {
     headers: {
       "User-Agent": requestUserAgent(),
@@ -139,10 +141,25 @@ async function saveBangumiImage(subjectId: number, imageUrl: string | null) {
     throw new Error(`Bangumi image download failed: ${response.status}`);
   }
 
-  return saveProcessedImage(Buffer.from(await response.arrayBuffer()), `bangumi-${subjectId}`);
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("无法读取 Bangumi 封面");
+  const chunks: Buffer[] = [];
+  let loaded = 0;
+  const total = Number(response.headers.get("content-length")) || undefined;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+    loaded += value.length;
+    report({ stage: "download", loaded, totalBytes: total,
+      percent: total ? Math.min(100, loaded / total * 100) : undefined,
+      status: `后端下载封面中 ${formatImageBytes(loaded)} / ${total ? formatImageBytes(total) : "未知大小"}` });
+  }
+  return saveProcessedImage(Buffer.concat(chunks), `bangumi-${subjectId}`, report);
 }
 
-export async function fetchBangumiImportPayload(subjectId: number): Promise<BangumiImportPayload> {
+export async function fetchBangumiImportPayload(subjectId: number, report: ReportImageProgress = () => {}): Promise<BangumiImportPayload> {
+  report({ stage: "download", status: "正在获取 Bangumi 条目信息" });
   const username = process.env.BANGUMI_USERNAME ?? "mucc";
   const subject = await getJson<BangumiSubject>(`/subjects/${subjectId}`);
 
@@ -163,7 +180,7 @@ export async function fetchBangumiImportPayload(subjectId: number): Promise<Bang
     subject.images?.grid ??
     subject.images?.small ??
     null;
-  const coverUrl = await saveBangumiImage(subject.id, remoteCoverUrl);
+  const coverUrl = await saveBangumiImage(subject.id, remoteCoverUrl, report);
 
   return {
     entry: {

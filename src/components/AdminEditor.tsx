@@ -10,6 +10,10 @@ import { signOut } from "next-auth/react";
 import { useCallback, useRef, useState } from "react";
 import { SmilePicker } from "@/components/SmilePicker";
 import { categories } from "@/lib/categories";
+import { uploadImageFile } from "@/lib/image-upload";
+import { requestWithProgress } from "@/lib/progress-request";
+import type { ImageProgress } from "@/lib/image-progress";
+import { ImageUploadProgress, type UploadProgress } from "@/components/ImageUploadProgress";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
@@ -30,15 +34,6 @@ type EntryData = {
   coverUrl: string | null;
   info: unknown;
   reviews: ReviewData[];
-};
-
-// 上传进度状态
-type UploadProgress = {
-  type: "image" | "folder";
-  fileName?: string;
-  current: number;
-  total: number;
-  status: string;
 };
 
 type InfoRow = {
@@ -136,6 +131,34 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   const [bangumiSubjectId, setBangumiSubjectId] = useState("");
   const [status, setStatus] = useState("");
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
+  const uploadBusyRef = useRef(false);
+  const uploadBusy = Boolean(uploadProgress && !uploadProgress.finished);
+
+  function beginUpload(type: UploadProgress["type"], total: number, fileName?: string) {
+    if (uploadBusyRef.current) return false;
+    uploadBusyRef.current = true;
+    setUploadProgress({ type, total, current: 0, fileName, history: [], stage: "client-compress", status: "准备处理图片..." });
+    return true;
+  }
+
+  function reportUpload(progress: ImageProgress) {
+    setUploadProgress((previous) => previous ? {
+      ...previous, percent: undefined, round: undefined, loaded: undefined, totalBytes: undefined,
+      ...progress,
+      history: previous.stage !== progress.stage ? [...previous.history, previous.status].slice(-8) : previous.history
+    } : previous);
+  }
+
+  function finishUpload(status: string, failed = false) {
+    uploadBusyRef.current = false;
+    setUploadProgress((previous) => previous ? {
+      ...previous, finished: true, stage: failed ? "error" : "complete", status,
+      percent: failed ? undefined : 100, round: undefined,
+      history: [...previous.history, previous.status].slice(-8)
+    } : previous);
+    setStatus(status);
+  }
+
 
   function insertSmile(code: string) {
     const textarea = shortReviewRef.current;
@@ -285,89 +308,32 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     setReviewForm((current) => ({ ...current, longReview: text }));
   }
 
-  // 用 XMLHttpRequest 上传单个文件，支持真实进度
-  function uploadFileWithProgress(file: File, purpose: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("purpose", purpose);
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          const pct = Math.round((e.loaded / e.total) * 100);
-          setUploadProgress((prev) =>
-            prev ? { ...prev, status: `上传中 ${pct}% (${(e.loaded / 1024 / 1024).toFixed(1)}MB)` } : prev
-          );
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          try {
-            const data = JSON.parse(xhr.responseText);
-            resolve(data.url);
-          } catch {
-            reject(new Error("解析响应失败"));
-          }
-        } else {
-          reject(new Error(`上传失败 (${xhr.status})`));
-        }
-      };
-
-      xhr.onerror = () => reject(new Error("网络错误"));
-      xhr.onabort = () => reject(new Error("上传已取消"));
-
-      xhr.open("POST", "/api/upload");
-      xhr.send(formData);
-    });
-  }
-
   async function uploadImage(file: File | undefined) {
-    if (!file) {
-      return;
-    }
-
-    setUploadProgress({ type: "image", fileName: file.name, current: 0, total: 1, status: "准备上传..." });
-
+    if (!file || !beginUpload("image", 1, file.name)) return;
     try {
-      const url = await uploadFileWithProgress(file, "markdown");
+      const url = await uploadImageFile(file, "markdown", reportUpload);
       setReviewForm((current) => ({
         ...current,
         longReview: `${current.longReview}\n\n![image](${url})`,
         imagesText: `${current.imagesText}${current.imagesText ? "\n" : ""}${url}`
       }));
-      setUploadProgress(null);
-      setStatus(`图片已上传：${url}`);
-    } catch (err) {
-      setUploadProgress(null);
-      setStatus(`上传失败：${err instanceof Error ? err.message : "未知错误"}`);
+      setUploadProgress((previous) => previous ? { ...previous, current: 1 } : previous);
+      finishUpload("正文图片已压缩处理并保存（GIF 动图保留原图）");
+    } catch (error) {
+      finishUpload(`上传失败：${error instanceof Error ? error.message : "未知错误"}`, true);
     }
   }
 
   async function uploadCoverImage(file: File | undefined) {
-    if (!file) {
-      return;
+    if (!file || !beginUpload("cover", 1, file.name)) return;
+    try {
+      const url = await uploadImageFile(file, "cover", reportUpload, entryForm.title);
+      setEntryForm((current) => ({ ...current, coverUrl: url }));
+      setUploadProgress((previous) => previous ? { ...previous, current: 1 } : previous);
+      finishUpload("封面已压缩并保存");
+    } catch (error) {
+      finishUpload(`封面上传失败：${error instanceof Error ? error.message : "未知错误"}`, true);
     }
-
-    setStatus("正在上传封面...");
-    const body = new FormData();
-    body.append("file", file);
-    body.append("purpose", "cover");
-    // 如果已填标题，用标题做封面文件名
-    if (entryForm.title.trim()) {
-      body.append("entryTitle", entryForm.title.trim());
-    }
-    const response = await fetch("/api/upload", { method: "POST", body });
-
-    if (!response.ok) {
-      setStatus("封面上传失败。");
-      return;
-    }
-
-    const data = await response.json();
-    setEntryForm((current) => ({ ...current, coverUrl: data.url }));
-    setStatus(`封面已上传：${data.url}`);
   }
 
   // 上传整个文件夹：自动处理 markdown 文件及其引用的图片
@@ -390,86 +356,78 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       return;
     }
 
-    // 上传所有图片
-    setUploadProgress({
-      type: "folder",
-      current: 0,
-      total: imageFiles.length,
-      status: `正在上传图片 (0/${imageFiles.length})...`
-    });
+    if (!beginUpload("folder", imageFiles.length + mdFiles.length)) return;
+    try {
+      // 建立文件名到 URL 的映射
+      const imageUrlMap = new Map<string, string>();
+      let uploadedCount = 0;
+      let failedCount = 0;
 
-    // 建立文件名到 URL 的映射
-    const imageUrlMap = new Map<string, string>();
+      for (let i = 0; i < imageFiles.length; i++) {
+        const imgFile = imageFiles[i];
+        setUploadProgress((previous) => previous ? {
+          ...previous, fileName: imgFile.name, current: i, percent: undefined, round: undefined
+        } : previous);
 
-    for (let i = 0; i < imageFiles.length; i++) {
-      const imgFile = imageFiles[i];
-      setUploadProgress({
-        type: "folder",
-        fileName: imgFile.name,
-        current: i + 1,
-        total: imageFiles.length,
-        status: `正在上传图片 (${i + 1}/${imageFiles.length}): ${imgFile.name}`
-      });
-
-      try {
-        const url = await uploadFileWithProgress(imgFile, "markdown");
-        imageUrlMap.set(imgFile.name, url);
-        imageUrlMap.set(decodeURIComponent(imgFile.name), url);
-      } catch {
-        // 单个图片失败继续
+        try {
+          const url = await uploadImageFile(imgFile, "markdown", reportUpload);
+          uploadedCount += 1;
+          imageUrlMap.set(imgFile.name, url);
+          try { imageUrlMap.set(decodeURIComponent(imgFile.name), url); } catch { /* Keep the literal filename. */ }
+        } catch {
+          failedCount += 1;
+        }
+        setUploadProgress((previous) => previous ? { ...previous, current: i + 1 } : previous);
       }
-    }
 
-    // 处理每一个 markdown 文件
-    for (const mdFile of mdFiles) {
-      setUploadProgress({
-        type: "folder",
-        fileName: mdFile.name,
-        current: imageFiles.length + 1,
-        total: imageFiles.length + mdFiles.length,
-        status: `处理 markdown: ${mdFile.name}`
-      });
+      // 处理每一个 markdown 文件
+      for (const [index, mdFile] of mdFiles.entries()) {
+        setUploadProgress((previous) => previous ? {
+          ...previous, fileName: mdFile.name, current: imageFiles.length + index, round: undefined
+        } : previous);
+        reportUpload({ stage: "saving", status: `处理 markdown: ${mdFile.name}` });
 
-      let content = await mdFile.text();
+        let content = await mdFile.text();
 
-      // 替换 markdown 中的图片引用
-      // 匹配 ![alt](filename) 或 ![](filename) 或 <img src="filename">
-      const imageRefRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
-      content = content.replace(imageRefRegex, (match, alt, filename) => {
-        // 如果是 URL 则不变
-        if (filename.startsWith("http://") || filename.startsWith("https://") || filename.startsWith("/")) {
+        // 替换 markdown 中的图片引用
+        // 匹配 ![alt](filename) 或 ![](filename) 或 <img src="filename">
+        const imageRefRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+        content = content.replace(imageRefRegex, (match, alt, filename) => {
+          // 如果是 URL 则不变
+          if (filename.startsWith("http://") || filename.startsWith("https://") || filename.startsWith("/")) {
+            return match;
+          }
+          // 提取纯文件名（去掉路径）
+          const basename = filename.split("/").pop()?.split("\\").pop() || filename;
+          const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
+          if (uploadedUrl) {
+            return `![${alt}](${uploadedUrl})`;
+          }
           return match;
-        }
-        // 提取纯文件名（去掉路径）
-        const basename = filename.split("/").pop()?.split("\\").pop() || filename;
-        const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
-        if (uploadedUrl) {
-          return `![${alt}](${uploadedUrl})`;
-        }
-        return match;
-      });
+        });
 
-      // 也处理 HTML img 标签
-      const htmlImgRegex = /<img\s+[^>]*src="([^"]+)"[^>]*\/?>/gi;
-      content = content.replace(htmlImgRegex, (match, src) => {
-        if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("/")) {
+        // 也处理 HTML img 标签
+        const htmlImgRegex = /<img\s+[^>]*src="([^"]+)"[^>]*\/?>/gi;
+        content = content.replace(htmlImgRegex, (match, src) => {
+          if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("/")) {
+            return match;
+          }
+          const basename = src.split("/").pop()?.split("\\").pop() || src;
+          const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
+          if (uploadedUrl) {
+            return match.replace(src, uploadedUrl);
+          }
           return match;
-        }
-        const basename = src.split("/").pop()?.split("\\").pop() || src;
-        const uploadedUrl = imageUrlMap.get(basename) || imageUrlMap.get(decodeURIComponent(basename));
-        if (uploadedUrl) {
-          return match.replace(src, uploadedUrl);
-        }
-        return match;
-      });
+        });
 
-      // 将处理后的内容填入 longReview（最后一个 md 文件）
-      setReviewForm((current) => ({ ...current, longReview: content }));
+        // 将处理后的内容填入 longReview（最后一个 md 文件）
+        setReviewForm((current) => ({ ...current, longReview: content }));
+        setUploadProgress((previous) => previous ? { ...previous, current: imageFiles.length + index + 1 } : previous);
+      }
+      finishUpload(`文件夹导入完成：上传了 ${uploadedCount} 张图片，失败 ${failedCount} 张，处理了 ${mdFiles.length} 个 markdown 文件`, failedCount > 0);
+    } catch (error) {
+      finishUpload(`文件夹导入失败：${error instanceof Error ? error.message : "未知错误"}`, true);
     }
-
-    setUploadProgress(null);
-    const uploadedCount = imageUrlMap.size;
-    setStatus(`文件夹导入完成：上传了 ${uploadedCount} 张图片，处理了 ${mdFiles.length} 个 markdown 文件`);
   }
 
   async function importBangumiSubject(event: React.FormEvent<HTMLFormElement>) {
@@ -481,41 +439,38 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       return;
     }
 
-    setStatus("正在从 Bangumi 拉取数据...");
-    const response = await fetch("/api/admin/bangumi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subjectId })
-    });
-
-    if (!response.ok) {
-      setStatus("Bangumi 导入失败。");
-      return;
+    if (!beginUpload("bangumi", 1)) return;
+    try {
+      reportUpload({ stage: "download", status: "正在从 Bangumi 拉取数据..." });
+      const data = await requestWithProgress<{ entry: EntryData; review: ReviewData }>(
+        "/api/admin/bangumi", JSON.stringify({ subjectId }), reportUpload
+      );
+      const nextEntry = { ...data.entry, reviews: [data.review] } as EntryData;
+      setEntries((current) => {
+        const exists = current.some((entry) => entry.id === nextEntry.id);
+        return exists
+          ? current.map((entry) => (entry.id === nextEntry.id ? nextEntry : entry))
+          : [nextEntry, ...current];
+      });
+      setSelectedEntryId(nextEntry.id);
+      setReviewEntryQuery(nextEntry.title);
+      setReviewForm({
+        rating: data.review.rating?.toString() ?? "",
+        shortReview: data.review.shortReview ?? "",
+        longReview: data.review.longReview ?? "",
+        imagesText: Array.isArray(data.review.images) ? data.review.images.join("\n") : ""
+      });
+      setBangumiSubjectId("");
+      finishUpload("Bangumi 数据已导入。");
+      router.push(`/?category=${nextEntry.category}`);
+    } catch (error) {
+      finishUpload(`Bangumi 导入失败：${error instanceof Error ? error.message : "未知错误"}`, true);
     }
-
-    const data = await response.json();
-    const nextEntry = { ...data.entry, reviews: [data.review] } as EntryData;
-    setEntries((current) => {
-      const exists = current.some((entry) => entry.id === nextEntry.id);
-      return exists
-        ? current.map((entry) => (entry.id === nextEntry.id ? nextEntry : entry))
-        : [nextEntry, ...current];
-    });
-    setSelectedEntryId(nextEntry.id);
-    setReviewEntryQuery(nextEntry.title);
-    setReviewForm({
-      rating: data.review.rating?.toString() ?? "",
-      shortReview: data.review.shortReview ?? "",
-      longReview: data.review.longReview ?? "",
-      imagesText: Array.isArray(data.review.images) ? data.review.images.join("\n") : ""
-    });
-    setBangumiSubjectId("");
-    setStatus("Bangumi 数据已导入。");
-    router.push(`/?category=${nextEntry.category}`);
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
+      {uploadProgress && <ImageUploadProgress progress={uploadProgress} onClose={() => setUploadProgress(null)} />}
       <section className="rounded-2xl border border-[#24B1B1]/20 bg-white p-5 shadow-sm shadow-[#24B1B1]/10">
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-xl font-semibold text-[#168989]">管理后台</h1>
@@ -534,7 +489,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               placeholder="作品 ID"
               className="min-w-0 flex-1 rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
             />
-            <button className="rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
+            <button disabled={uploadBusy} className="rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
               拉取
             </button>
           </div>
@@ -574,6 +529,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={uploadBusy}
                   onChange={(event) => uploadCoverImage(event.target.files?.[0])}
                   className="hidden"
                 />
@@ -794,7 +750,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                onChange={(event) => uploadImage(event.target.files?.[0])}
+                disabled={uploadBusy}
+                  onChange={(event) => uploadImage(event.target.files?.[0])}
                 className="hidden"
               />
             </label>
@@ -807,34 +764,12 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 // @ts-ignore
                 directory=""
                 multiple
-                onChange={(event) => uploadFolder(event.target.files)}
+                disabled={uploadBusy}
+                  onChange={(event) => uploadFolder(event.target.files)}
                 className="hidden"
               />
             </label>
           </div>
-
-          {/* 进度条 */}
-          {uploadProgress && (
-            <div className="rounded-xl border border-[#24B1B1]/20 bg-[#f7ffff] p-3">
-              <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="font-medium text-[#168989]">
-                  {uploadProgress.type === "folder" ? "文件夹导入" : "上传图片"}
-                </span>
-                <span className="text-stone-500">
-                  {uploadProgress.current}/{uploadProgress.total}
-                </span>
-              </div>
-              {uploadProgress.total > 0 && (
-                <div className="mb-2 h-2 overflow-hidden rounded-full bg-[#24B1B1]/15">
-                  <div
-                    className="h-full rounded-full bg-[#24B1B1] transition-all duration-300"
-                    style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }}
-                  />
-                </div>
-              )}
-              <p className="text-xs text-stone-500">{uploadProgress.status}</p>
-            </div>
-          )}
 
           <div data-color-mode="light">
             <MDEditor
