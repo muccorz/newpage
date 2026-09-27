@@ -36,6 +36,13 @@ type EntryData = {
   reviews: ReviewData[];
 };
 
+// Snapshot before clearing: selecting the same file again must fire a new change event.
+function takeSelectedFiles(input: HTMLInputElement) {
+  const files = Array.from(input.files ?? []);
+  input.value = "";
+  return files;
+}
+
 type InfoRow = {
   key: string;
   value: string;
@@ -337,11 +344,10 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   }
 
   // 上传整个文件夹：自动处理 markdown 文件及其引用的图片
-  async function uploadFolder(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
+  async function uploadFolder(files: File[]) {
+    if (files.length === 0) return;
 
-    // 将 FileList 转为数组并按类型分类
-    const files = Array.from(fileList);
+    // 按类型分类；文件选择框已清空，可以再次选择同一文件夹。
     const mdFiles = files.filter((f) => f.name.endsWith(".md") || f.name.endsWith(".markdown"));
     const imageFiles = files.filter((f) => {
       const ext = f.name.split(".").pop()?.toLowerCase() || "";
@@ -530,7 +536,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
                   disabled={uploadBusy}
-                  onChange={(event) => uploadCoverImage(event.target.files?.[0])}
+                onChange={(event) => uploadCoverImage(takeSelectedFiles(event.currentTarget)[0])}
                   className="hidden"
                 />
               </label>
@@ -741,7 +747,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               <input
                 type="file"
                 accept=".md,text/markdown,text/plain"
-                onChange={(event) => importMarkdown(event.target.files?.[0])}
+                onChange={(event) => importMarkdown(takeSelectedFiles(event.currentTarget)[0])}
                 className="hidden"
               />
             </label>
@@ -751,7 +757,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 disabled={uploadBusy}
-                  onChange={(event) => uploadImage(event.target.files?.[0])}
+                onChange={(event) => uploadImage(takeSelectedFiles(event.currentTarget)[0])}
                 className="hidden"
               />
             </label>
@@ -765,7 +771,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 directory=""
                 multiple
                 disabled={uploadBusy}
-                  onChange={(event) => uploadFolder(event.target.files)}
+                onChange={(event) => uploadFolder(takeSelectedFiles(event.currentTarget))}
                 className="hidden"
               />
             </label>
