@@ -182,8 +182,18 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
   }
 
   function loadReview(entryId: string) {
+    if (uploadBusyRef.current) return;
     setSelectedEntryId(entryId);
     const entry = entries.find((item) => item.id === entryId);
+    setEntryForm({
+      category: entry?.category ?? "ANIME",
+      title: entry?.title ?? "",
+      titleOrig: entry?.titleOrig ?? "",
+      coverUrl: entry?.coverUrl ?? ""
+    });
+    const rows = Object.entries(entry?.info && typeof entry.info === "object" ? entry.info : {})
+      .map(([key, value]) => ({ key, value: typeof value === "string" ? value : JSON.stringify(value) }));
+    setInfoRows(rows.length ? rows : [{ key: "", value: "" }]);
     const review = entry?.reviews[0];
     setReviewEntryQuery(entry?.title ?? "");
     setSelectedEntryCategory(entry?.category ?? null);
@@ -195,13 +205,31 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     });
   }
 
-  // 统一保存：创建新条目时连带保存评价；已选条目时只保存评价
+  // 已有条目仅更新封面和评价，保留原始元数据。
   async function saveAll(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (uploadBusyRef.current) {
+      setStatus("请等待图片上传完成后再保存。");
+      return;
+    }
+    try {
 
-    // 如果已选中一个条目，只保存评价
+    // 两个保存入口均保存已有条目的封面和评价
     if (selectedEntryId) {
-      setStatus("正在保存评价...");
+      setStatus("正在保存封面和评价...");
+      const coverResponse = await fetch(`/api/admin/entries/${selectedEntryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coverUrl: entryForm.coverUrl })
+      });
+      if (!coverResponse.ok) {
+        setStatus("封面保存失败，请重试。");
+        return;
+      }
+      const { entry: savedEntry } = await coverResponse.json();
+      setEntries((current) => current.map((entry) =>
+        entry.id === selectedEntryId ? { ...entry, coverUrl: savedEntry.coverUrl } : entry
+      ));
       const images = reviewForm.imagesText
         .split("\n")
         .map((item) => item.trim())
@@ -220,7 +248,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       });
 
       if (!response.ok) {
-        setStatus("评价保存失败。");
+        setStatus("封面已保存，但评价保存失败，请重试。");
         return;
       }
 
@@ -228,7 +256,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       setEntries((current) =>
         current.map((entry) => (entry.id === selectedEntryId ? { ...entry, reviews: [data.review] } : entry))
       );
-      setStatus("评价已保存。");
+      setStatus("封面和评价已保存。");
+      router.refresh();
       return;
     }
 
@@ -298,13 +327,16 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
     }
 
     setEntries([nextEntry, ...entries]);
-    setEntryForm({ category: "ANIME", title: "", titleOrig: "", coverUrl: "" });
+    setEntryForm({ category: nextEntry.category, title: nextEntry.title, titleOrig: nextEntry.titleOrig ?? "", coverUrl: nextEntry.coverUrl ?? "" });
     setInfoRows([{ key: "", value: "" }]);
     setSelectedEntryId(nextEntry.id);
     setReviewEntryQuery(nextEntry.title);
     setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
     setStatus("条目已保存。");
     router.push(`/?category=${nextEntry.category}`);
+    } catch {
+      setStatus("保存未完成，请检查网络后重试。");
+    }
   }
 
   async function importMarkdown(file: File | undefined) {
@@ -337,7 +369,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
       const url = await uploadImageFile(file, "cover", reportUpload, entryForm.title);
       setEntryForm((current) => ({ ...current, coverUrl: url }));
       setUploadProgress((previous) => previous ? { ...previous, current: 1 } : previous);
-      finishUpload("封面已压缩并保存");
+      finishUpload("封面已上传，请点击保存以应用到条目");
     } catch (error) {
       finishUpload(`封面上传失败：${error instanceof Error ? error.message : "未知错误"}`, true);
     }
@@ -458,6 +490,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           ? current.map((entry) => (entry.id === nextEntry.id ? nextEntry : entry))
           : [nextEntry, ...current];
       });
+      setEntryForm({ category: nextEntry.category, title: nextEntry.title, titleOrig: nextEntry.titleOrig ?? "", coverUrl: nextEntry.coverUrl ?? "" });
+      setSelectedEntryCategory(nextEntry.category);
       setSelectedEntryId(nextEntry.id);
       setReviewEntryQuery(nextEntry.title);
       setReviewForm({
@@ -502,8 +536,10 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
         </form>
 
         <form onSubmit={saveAll} className="space-y-3">
-          <h2 className="font-medium text-stone-700">新增条目</h2>
+          <h2 className="font-medium text-stone-700">{selectedEntryId ? "编辑条目封面" : "新增条目"}</h2>
+          {selectedEntryId && <p className="text-xs text-stone-500">已读取原有信息，保存时仅更新封面和评价。</p>}
           <select
+            disabled={Boolean(selectedEntryId)}
             value={entryForm.category}
             onChange={(event) => setEntryForm({ ...entryForm, category: event.target.value as Category })}
             className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
@@ -516,12 +552,14 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           </select>
           <input
             required
+            readOnly={Boolean(selectedEntryId)}
             value={entryForm.title}
             onChange={(event) => setEntryForm({ ...entryForm, title: event.target.value })}
             placeholder="标题"
             className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
           />
           <input
+            readOnly={Boolean(selectedEntryId)}
             value={entryForm.titleOrig}
             onChange={(event) => setEntryForm({ ...entryForm, titleOrig: event.target.value })}
             placeholder="原始标题"
@@ -556,7 +594,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
               className="w-full rounded-xl border border-[#24B1B1]/25 px-3 py-2 outline-none transition focus:border-[#24B1B1] focus:ring-2 focus:ring-[#24B1B1]/15"
             />
           </div>
-          <div className="rounded-2xl border border-[#24B1B1]/15 bg-[#f7ffff] p-3">
+          <fieldset disabled={Boolean(selectedEntryId)} className="rounded-2xl border border-[#24B1B1]/15 bg-[#f7ffff] p-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-sm font-medium text-[#168989]">其他信息</span>
               <button
@@ -614,8 +652,8 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 </div>
               ))}
             </div>
-          </div>
-          <button className="w-full rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
+          </fieldset>
+          <button disabled={uploadBusy} className="w-full rounded-xl bg-[#24B1B1] px-4 py-2 font-medium text-white shadow-md shadow-[#24B1B1]/20 transition hover:bg-[#168989]">
             保存
           </button>
         </form>
@@ -635,6 +673,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                 <div key={entry.id} className="flex items-center gap-1">
                   <button
                     type="button"
+                    disabled={uploadBusy}
                     onClick={() => loadReview(entry.id)}
                     className={`flex-1 rounded-xl px-3 py-2 text-left text-sm transition ${selectedEntryId === entry.id
                       ? "bg-[#24B1B1] text-white shadow-sm"
@@ -654,7 +693,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
                           const res = await fetch(`/api/admin/entries/${entry.id}`, { method: "DELETE" });
                           if (res.ok) {
                             setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-                            setSelectedEntryId("");
+                            loadReview("");
                             setReviewEntryQuery("");
                             setReviewForm({ rating: "", shortReview: "", longReview: "", imagesText: "" });
                             setStatus("已删除");
@@ -795,7 +834,7 @@ export function AdminEditor({ initialEntries }: { initialEntries: EntryData[] })
           />
 
           <div className="flex items-center gap-4">
-            <button className="rounded-md bg-stone-950 px-5 py-2 font-medium text-white hover:bg-stone-800">
+            <button disabled={uploadBusy} className="rounded-md bg-stone-950 px-5 py-2 font-medium text-white hover:bg-stone-800">
               保存
             </button>
             {status ? <p className="text-sm text-stone-500">{status}</p> : null}
